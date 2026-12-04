@@ -78,13 +78,10 @@ object SilenceHold {
         sampleRate: Double,
         limit: Double = Rules.shared.holdLimit,
     ): List<WordSpan> {
-        val frames = energyFrames(samples, sampleRate)
-        if (frames.isEmpty()) return marks
-        val threshold = speechThreshold(frames)
-        val size = max((Rules.shared.frameSeconds * sampleRate).toInt(), 1)
-        val eachFrame = size / sampleRate
+        val loudness = Loudness(samples, sampleRate)
+        if (loudness.frames.isEmpty()) return marks
         val duration = samples.size / sampleRate
-        val spans = settled(marks, frames, threshold, eachFrame, limit, sampleRate)
+        val spans = settled(marks, loudness, limit)
 
         return spans.indices.map { index ->
             val span = spans[index]
@@ -96,9 +93,32 @@ object SilenceHold {
             if (index + 1 < spans.size) {
                 ceiling = min(ceiling, (span.end + spans[index + 1].start) / 2)
             }
+            WordSpan(
+                start = loudness.startBefore(span.start, floor),
+                end = loudness.endAfter(span.end, ceiling),
+            )
+        }
+    }
 
-            var start = span.start
-            var frame = ((span.start * sampleRate).roundToLong().toInt() + size - 1) / size - 1
+    private class Loudness(
+        samples: FloatArray,
+        val sampleRate: Double,
+    ) {
+        val frames = energyFrames(samples, sampleRate)
+        val threshold = speechThreshold(frames)
+        val size = max((Rules.shared.frameSeconds * sampleRate).toInt(), 1)
+        val eachFrame = size / sampleRate
+
+        /**
+         * Where a start at [mark] goes back to through its own sound and the quiet before
+         * it, no earlier than [floor].
+         */
+        fun startBefore(
+            mark: Double,
+            floor: Double,
+        ): Double {
+            var start = mark
+            var frame = ((mark * sampleRate).roundToLong().toInt() + size - 1) / size - 1
             var wentQuiet = false
             while (frame >= 0 && frame < frames.size && (frame + 1) * eachFrame > floor) {
                 if (frames[frame] < threshold) {
@@ -109,84 +129,122 @@ object SilenceHold {
                 start = max(frame * eachFrame, floor)
                 frame -= 1
             }
+            return if (wentQuiet && movesEnough(mark - start)) start else mark
+        }
 
-            var end = span.end
-            frame = (span.end * sampleRate).roundToLong().toInt() / size
-            var endWentQuiet = false
+        /**
+         * Where an end at [mark] goes on to through its own sound and the quiet after it,
+         * no later than [ceiling].
+         */
+        fun endAfter(
+            mark: Double,
+            ceiling: Double,
+        ): Double {
+            var end = mark
+            var frame = (mark * sampleRate).roundToLong().toInt() / size
+            var wentQuiet = false
             while (frame >= 0 && frame < frames.size && frame * eachFrame < ceiling) {
                 if (frames[frame] < threshold) {
-                    endWentQuiet = true
-                } else if (endWentQuiet) {
+                    wentQuiet = true
+                } else if (wentQuiet) {
                     break
                 }
                 end = min((frame + 1) * eachFrame, ceiling)
                 frame += 1
             }
+            return if (wentQuiet && movesEnough(end - mark)) end else mark
+        }
 
-            val least = (Rules.shared.leastWidening * sampleRate).roundToLong()
-            val startMoves = ((span.start - start) * sampleRate).roundToLong() >= least
-            val endMoves = ((end - span.end) * sampleRate).roundToLong() >= least
-            WordSpan(
-                start = if (wentQuiet && startMoves) start else span.start,
-                end = if (endWentQuiet && endMoves) end else span.end,
-            )
+        private fun movesEnough(distance: Double): Boolean =
+            (distance * sampleRate).roundToLong() >= (Rules.shared.leastWidening * sampleRate).roundToLong()
+
+        fun inSample(time: Double): Long = (time * sampleRate).roundToLong()
+
+        /** Whether the frames on both sides of [time] are speech. */
+        fun soundsAcross(time: Double): Boolean {
+            val frame = (time / eachFrame).roundToInt()
+            return frame > 0 && frame < frames.size && frames[frame - 1] >= threshold && frames[frame] >= threshold
         }
     }
 
     private fun settled(
         spans: List<WordSpan>,
-        frames: List<Double>,
-        threshold: Double,
-        eachFrame: Double,
+        loudness: Loudness,
         limit: Double,
-        sampleRate: Double,
     ): List<WordSpan> {
-        val pauses = quietRuns(frames, threshold, max((Rules.shared.pauseSeconds / eachFrame).roundToInt(), 1))
+        val pauses =
+            quietRuns(
+                loudness.frames,
+                loudness.threshold,
+                max((Rules.shared.pauseSeconds / loudness.eachFrame).roundToInt(), 1),
+            )
         val settled = spans.toMutableList()
         for (index in 0 until settled.size - 1) {
             val word = settled[index]
             val following = settled[index + 1]
-            if ((word.end * sampleRate).roundToLong() > (following.start * sampleRate).roundToLong()) continue
-            val touching = (word.end * sampleRate).roundToLong() == (following.start * sampleRate).roundToLong()
-            val loud =
-                listOf(
-                    EdgeInSound(following.start, looksBack = true, looksOn = touching),
-                    EdgeInSound(word.end, looksBack = touching, looksOn = true),
-                ).filter { edge ->
-                    val frame = (edge.time / eachFrame).roundToInt()
-                    frame > 0 && frame < frames.size && frames[frame - 1] >= threshold && frames[frame] >= threshold
-                }
-            if (loud.isEmpty()) continue
-            val lowest = (word.start + word.end) / 2
-            val highest = (following.start + following.end) / 2
-            val nearest =
-                pauses
-                    .mapNotNull { run ->
-                        val from = run.first * eachFrame
-                        val to = (run.last + 1) * eachFrame
-                        val distance =
-                            loud
-                                .mapNotNull { edge ->
-                                    when {
-                                        to <= edge.time -> if (edge.looksBack) edge.time - to else null
-                                        edge.looksOn -> from - edge.time
-                                        else -> null
-                                    }
-                                }.minOrNull() ?: Double.POSITIVE_INFINITY
-                        val middle = (from + to) / 2
-                        if (distance <= limit && middle in lowest..highest) distance to middle else null
-                    }.minByOrNull { it.first } ?: continue
-            settled[index] = WordSpan(word.start, nearest.second)
-            settled[index + 1] = WordSpan(nearest.second, following.end)
+            val meeting = meetingPoint(word, following, pauses, loudness, limit) ?: continue
+            settled[index] = WordSpan(word.start, meeting)
+            settled[index + 1] = WordSpan(meeting, following.end)
         }
         return settled
+    }
+
+    private fun meetingPoint(
+        word: WordSpan,
+        following: WordSpan,
+        pauses: List<IntRange>,
+        loudness: Loudness,
+        limit: Double,
+    ): Double? {
+        val loud = edgesInSound(word, following, loudness)
+        if (loud.isEmpty()) return null
+        val lowest = (word.start + word.end) / 2
+        val highest = (following.start + following.end) / 2
+        return pauses
+            .mapNotNull { run ->
+                val from = run.first * loudness.eachFrame
+                val to = (run.last + 1) * loudness.eachFrame
+                val distance =
+                    loud
+                        .mapNotNull { edge -> edge.distanceTo(from, to) }
+                        .minOrNull() ?: Double.POSITIVE_INFINITY
+                val middle = (from + to) / 2
+                if (distance <= limit && middle in lowest..highest) distance to middle else null
+            }.minByOrNull { it.first }
+            ?.second
+    }
+
+    private fun edgesInSound(
+        word: WordSpan,
+        following: WordSpan,
+        loudness: Loudness,
+    ): List<EdgeInSound> {
+        val end = loudness.inSample(word.end)
+        val start = loudness.inSample(following.start)
+        if (end > start) return emptyList()
+        val touching = end == start
+        return listOf(
+            EdgeInSound(following.start, looksBack = true, looksOn = touching),
+            EdgeInSound(word.end, looksBack = touching, looksOn = true),
+        ).filter { edge -> loudness.soundsAcross(edge.time) }
     }
 
     private data class EdgeInSound(
         val time: Double,
         val looksBack: Boolean,
         val looksOn: Boolean,
-    )
+    ) {
+        /** How far a pause from [from] to [to] lies from this edge, in the directions it looks; null in neither. */
+        fun distanceTo(
+            from: Double,
+            to: Double,
+        ): Double? =
+            when {
+                to <= time -> if (looksBack) time - to else null
+                looksOn -> from - time
+                else -> null
+            }
+    }
 
     private fun quietRuns(
         frames: List<Double>,

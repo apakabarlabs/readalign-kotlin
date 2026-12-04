@@ -108,36 +108,52 @@ object TranscriptAligner {
             }
             var runEnd = index
             while (runEnd < timings.size && timings[runEnd] == null) runEnd += 1
-            var first = index
-            var last = runEnd
-            var runStart = if (index > 0) timings[index - 1]?.end ?: 0.0 else 0.0
-            var runFinish = if (runEnd < timings.size) timings[runEnd]?.start ?: duration else duration
-
-            if (runFinish - runStart < Rules.shared.roomEnough * (runEnd - index)) {
-                val host = swallower(index until runEnd, timings, expected, weighting)
-                val stretch = host?.let { timings[it] }
-                if (host != null && stretch != null) {
-                    if (host < index) {
-                        first = host
-                        runStart = stretch.start
-                    } else {
-                        last = host + 1
-                        runFinish = stretch.end
-                    }
-                }
-            }
-
-            val weights = (first until last).map { speechWeight(expected[it], weighting) }
-            val total = weights.sum()
-            var cursor = runStart
-            for ((offset, weight) in (first until last).zip(weights)) {
-                val length = max(runFinish - runStart, 0.0) * weight / total
-                timings[offset] = WordSpan(cursor, cursor + length)
-                cursor += length
-            }
+            val stretch = stretchFor(index until runEnd, timings, expected, duration, weighting)
+            share(stretch, timings, expected, weighting)
             index = runEnd
         }
         return timings.filterNotNull()
+    }
+
+    private data class Stretch(
+        val words: IntRange,
+        val start: Double,
+        val end: Double,
+    )
+
+    private fun stretchFor(
+        run: IntRange,
+        timings: Array<WordSpan?>,
+        expected: List<String>,
+        duration: Double,
+        weighting: SpeechWeighting,
+    ): Stretch {
+        val start = if (run.first > 0) timings[run.first - 1]?.end ?: 0.0 else 0.0
+        val end = if (run.last + 1 < timings.size) timings[run.last + 1]?.start ?: duration else duration
+        val crowded = end - start < Rules.shared.roomEnough * (run.last + 1 - run.first)
+        val host = if (crowded) swallower(run, timings, expected, weighting) else null
+        val swallowed = host?.let { timings[it] }
+        return when {
+            host == null || swallowed == null -> Stretch(run, start, end)
+            host < run.first -> Stretch(host..run.last, swallowed.start, end)
+            else -> Stretch(run.first..host, start, swallowed.end)
+        }
+    }
+
+    private fun share(
+        stretch: Stretch,
+        timings: Array<WordSpan?>,
+        expected: List<String>,
+        weighting: SpeechWeighting,
+    ) {
+        val weights = stretch.words.map { speechWeight(expected[it], weighting) }
+        val total = weights.sum()
+        var cursor = stretch.start
+        for ((offset, weight) in stretch.words.zip(weights)) {
+            val length = max(stretch.end - stretch.start, 0.0) * weight / total
+            timings[offset] = WordSpan(cursor, cursor + length)
+            cursor += length
+        }
     }
 
     private fun swallower(

@@ -18,7 +18,7 @@ docs:
 	./gradlew dokkaGeneratePublicationHtml
 
 lint: comments
-	./gradlew ktlintCheck
+	./gradlew ktlintCheck detektMain detektTest
 
 lint-fix:
 	./gradlew ktlintFormat

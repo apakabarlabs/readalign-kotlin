@@ -2,7 +2,6 @@ package fm.apakabar.readalign
 
 import java.text.Normalizer
 import kotlin.math.max
-import kotlin.math.min
 
 internal fun clusters(word: String): List<String> {
     val found = mutableListOf<String>()
@@ -48,7 +47,10 @@ private fun isLetter(cluster: String): Boolean {
     return Character.isLetter(first) || Character.getType(first) == Character.LETTER_NUMBER.toInt()
 }
 
-internal fun letters(word: String): List<String> = clusters(Normalizer.normalize(word, Normalizer.Form.NFC).lowercase()).filter(::isLetter)
+internal fun letters(word: String): List<String> {
+    val composed = Normalizer.normalize(word, Normalizer.Form.NFC).lowercase()
+    return clusters(composed).filter(::isLetter)
+}
 
 /** What a recogniser drops or invents, taken off both sides before they are compared. */
 fun normalize(word: String): String = letters(word).joinToString("")
@@ -116,35 +118,4 @@ fun fold(word: String): String {
         .normalize(lifted, Normalizer.Form.NFC)
         .map { Rules.shared.foldedLetters[it.toString()] ?: it.toString() }
         .joinToString("")
-}
-
-internal fun similarity(
-    left: String,
-    right: String,
-): Double {
-    val written = fold(left)
-    val said = fold(right)
-    if (written == said) return 1.0
-    if (written.isEmpty() || said.isEmpty()) return 0.0
-    val writtenLetters = clusters(written)
-    val saidLetters = clusters(said)
-    val distance = editDistance(writtenLetters, saidLetters)
-    return 1 - distance.toDouble() / max(writtenLetters.size, saidLetters.size)
-}
-
-internal fun editDistance(
-    left: List<String>,
-    right: List<String>,
-): Int {
-    var previous = IntArray(right.size + 1) { it }
-    for (row in 1..left.size) {
-        val current = IntArray(right.size + 1)
-        current[0] = row
-        for (column in 1..right.size) {
-            val substitution = previous[column - 1] + if (left[row - 1] == right[column - 1]) 0 else 1
-            current[column] = min(min(previous[column] + 1, current[column - 1] + 1), substitution)
-        }
-        previous = current
-    }
-    return previous[right.size]
 }

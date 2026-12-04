@@ -21,7 +21,6 @@ object Pieces {
         sampleRate: Double,
     ): List<Int> {
         val frames = SilenceHold.energyFrames(samples, sampleRate)
-        if (frames.isEmpty()) return emptyList()
         val threshold = SilenceHold.speechThreshold(frames)
         if (frames.none { it >= threshold }) return emptyList()
 
@@ -128,70 +127,6 @@ object Pieces {
         return reading
     }
 
-    private data class Seam(
-        val keptAfterIt: Int,
-        val comingUpToIt: Int,
-        val insertionAt: Int? = null,
-        val gapWord: RecognizedWord? = null,
-    )
-
-    private fun agreement(
-        kept: List<RecognizedWord>,
-        coming: List<RecognizedWord>,
-        overlapFrom: Double,
-        coveredTo: Double,
-    ): Seam {
-        val nothing = Seam(0, 0)
-        val tail = kept.dropWhile { it.start < overlapFrom }.map { normalize(it.text) }
-        val head = coming.takeWhile { it.start < coveredTo }.map { normalize(it.text) }
-        if (tail.isEmpty() || head.isEmpty()) return nothing
-
-        var longest = 0
-        var startsInTail = 0
-        var startsInHead = 0
-        var endsInTail = 0
-        var endsInHead = 0
-        for (first in tail.indices) {
-            for (second in head.indices) {
-                var run = 0
-                while (first + run < tail.size &&
-                    second + run < head.size &&
-                    tail[first + run] == head[second + run]
-                ) {
-                    run++
-                }
-                if (run > longest) {
-                    longest = run
-                    startsInTail = first
-                    startsInHead = second
-                    endsInTail = first + run
-                    endsInHead = second + run
-                }
-            }
-        }
-        return if (longest > 1 || longest == head.size) {
-            val agreementAt = kept.size - tail.size + startsInTail
-            val gapText = normalize(coming.first().text)
-            val previousText = if (agreementAt > 0) normalize(kept[agreementAt - 1].text) else ""
-            val hasOneWordInGap =
-                startsInHead == 1 &&
-                    agreementAt > 0 &&
-                    coming.first().start >= kept[agreementAt - 1].end &&
-                    (coming.first().start + coming.first().end) / 2 < kept[agreementAt].start &&
-                    gapText.isNotEmpty() &&
-                    !previousText.endsWith(gapText) &&
-                    !gapText.endsWith(previousText)
-            Seam(
-                tail.size - endsInTail,
-                endsInHead,
-                if (hasOneWordInGap) agreementAt else null,
-                if (hasOneWordInGap) coming.first() else null,
-            )
-        } else {
-            nothing
-        }
-    }
-
     /**
      * What one piece comes back as, recovering an empty or prematurely stopped answer.
      *
@@ -222,24 +157,30 @@ object Pieces {
         coveredPrefix: Double,
         asking: (FloatArray) -> List<RecognizedWord>,
     ): List<RecognizedWord> {
-        val words = asking(piece)
-        if (words.isNotEmpty()) {
-            val withHead = recoveredHead(words, piece, sampleRate, coveredPrefix, asking)
-            return recoveredTail(withHead, piece, sampleRate, asking)
-        }
-        if (piece.size / sampleRate < Rules.shared.shortestWorthAskingAgain) return words
-
-        for (trim in Rules.shared.askAgainTrims) {
-            val shorter = piece.size - (trim * sampleRate).toInt()
-            if (shorter <= 0) break
-            val again = asking(piece.copyOfRange(0, shorter))
-            if (again.isNotEmpty()) {
-                val withHead = recoveredHead(again, piece, sampleRate, coveredPrefix, asking)
-                return recoveredTail(withHead, piece, sampleRate, asking)
+        val first = asking(piece)
+        val words =
+            when {
+                first.isNotEmpty() -> first
+                piece.size / sampleRate < Rules.shared.shortestWorthAskingAgain -> first
+                else -> askedShorter(piece, sampleRate, asking)
             }
-        }
-        return words
+        if (words.isEmpty()) return words
+        val withHead = recoveredHead(words, piece, sampleRate, coveredPrefix, asking)
+        return recoveredTail(withHead, piece, sampleRate, asking)
     }
+
+    private fun askedShorter(
+        audio: FloatArray,
+        sampleRate: Double,
+        asking: (FloatArray) -> List<RecognizedWord>,
+    ): List<RecognizedWord> =
+        Rules.shared.askAgainTrims
+            .asSequence()
+            .map { trim -> audio.size - (trim * sampleRate).toInt() }
+            .takeWhile { shorter -> shorter > 0 }
+            .map { shorter -> asking(audio.copyOfRange(0, shorter)) }
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
 
     private fun recoveredHead(
         words: List<RecognizedWord>,
@@ -248,21 +189,20 @@ object Pieces {
         coveredPrefix: Double,
         asking: (FloatArray) -> List<RecognizedWord>,
     ): List<RecognizedWord> {
-        if (words.first().start - coveredPrefix < Rules.shared.uncoveredHeadSeconds) return words
-        val beforeFirst = piece.copyOfRange(0, (words.first().start * sampleRate).toInt())
-        val through = pauses(beforeFirst, sampleRate).lastOrNull() ?: return words
-        val head = piece.copyOfRange(0, through)
-        var recovered = asking(head)
-        if (recovered.isEmpty()) {
-            for (trim in Rules.shared.askAgainTrims) {
-                val shorter = head.size - (trim * sampleRate).toInt()
-                if (shorter <= 0) break
-                recovered = asking(head.copyOfRange(0, shorter))
-                if (recovered.isNotEmpty()) break
-            }
-        }
-        if (recovered.isEmpty()) return words
+        val head = uncoveredHead(words, piece, sampleRate, coveredPrefix) ?: return words
+        val recovered = asking(head).ifEmpty { askedShorter(head, sampleRate, asking) }
         return recovered + words
+    }
+
+    private fun uncoveredHead(
+        words: List<RecognizedWord>,
+        piece: FloatArray,
+        sampleRate: Double,
+        coveredPrefix: Double,
+    ): FloatArray? {
+        if (words.first().start - coveredPrefix < Rules.shared.uncoveredHeadSeconds) return null
+        val beforeFirst = piece.copyOfRange(0, (words.first().start * sampleRate).toInt())
+        return pauses(beforeFirst, sampleRate).lastOrNull()?.let { through -> piece.copyOfRange(0, through) }
     }
 
     private fun recoveredTail(
@@ -271,20 +211,7 @@ object Pieces {
         sampleRate: Double,
         asking: (FloatArray) -> List<RecognizedWord>,
     ): List<RecognizedWord> {
-        val frames = SilenceHold.energyFrames(piece, sampleRate)
-        val threshold = SilenceHold.speechThreshold(frames)
-        val firstFrame = (words.last().end / Rules.shared.frameSeconds).toInt()
-        var wentQuiet = false
-        var speechResumed = false
-        for (energy in frames.drop(firstFrame)) {
-            if (energy < threshold) {
-                wentQuiet = true
-            } else if (wentQuiet) {
-                speechResumed = true
-                break
-            }
-        }
-        if (!speechResumed) return words
+        if (!speechResumesAfter(words.last().end, piece, sampleRate)) return words
 
         val overlapFrom = maxOf(0.0, words.last().start - Rules.shared.partialAnswerOverlap)
         val start = (overlapFrom * sampleRate).toInt()
@@ -301,8 +228,29 @@ object Pieces {
         ) {
             seam = Seam(keptAfterIt = 0, comingUpToIt = 1)
         }
-        if (seam.comingUpToIt == 0) return words
-        return words.dropLast(seam.keptAfterIt) + coming.drop(seam.comingUpToIt)
+        return if (seam.comingUpToIt == 0) {
+            words
+        } else {
+            words.dropLast(seam.keptAfterIt) + coming.drop(seam.comingUpToIt)
+        }
+    }
+
+    private fun speechResumesAfter(
+        time: Double,
+        piece: FloatArray,
+        sampleRate: Double,
+    ): Boolean {
+        val frames = SilenceHold.energyFrames(piece, sampleRate)
+        val threshold = SilenceHold.speechThreshold(frames)
+        var wentQuiet = false
+        for (energy in frames.drop((time / Rules.shared.frameSeconds).toInt())) {
+            if (energy < threshold) {
+                wentQuiet = true
+            } else if (wentQuiet) {
+                return true
+            }
+        }
+        return false
     }
 }
 

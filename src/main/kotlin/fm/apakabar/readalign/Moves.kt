@@ -1,0 +1,86 @@
+package fm.apakabar.readalign
+
+import fm.apakabar.readalign.Alignment.Companion.PAIR
+import kotlin.math.max
+
+internal class Moves(
+    private val expected: List<String>,
+    private val heard: List<String>,
+    private val threshold: Double,
+    private val equivalent: ((String, String, String?) -> Boolean)?,
+    private val printedParts: List<Int>,
+) {
+    private val mismatchPenalty = Rules.shared.mismatchPenalty
+
+    val joinThreshold: Double get() = max(threshold, Rules.shared.joinFloor)
+
+    private fun joinable(words: List<String>): Boolean = words.all { it.isNotEmpty() }
+
+    private fun before(row: Int): String? = if (row > 0) expected[row - 1] else null
+
+    fun straight(
+        row: Int,
+        column: Int,
+    ): Double {
+        if (equivalent?.invoke(expected[row], heard[column], before(row)) == true) return 1.0
+        return worth(similarity(expected[row], heard[column]), threshold)
+    }
+
+    fun joinedHeard(
+        row: Int,
+        column: Int,
+        span: Int,
+    ): Double {
+        val parts = heard.subList(column - span + 1, column + 1)
+        val joined = parts.joinToString("")
+        return when {
+            !joinable(parts) || expected[row].isEmpty() -> mismatchPenalty
+            equivalent?.invoke(expected[row], joined, before(row)) == true -> 1.0
+            span > spansForExpectedAt(row) -> Double.NEGATIVE_INFINITY
+            else -> worth(similarity(expected[row], joined), joinThreshold)
+        }
+    }
+
+    fun spansForExpectedAt(row: Int): Int = max(Rules.shared.joinSpan, printedParts[row])
+
+    fun consideredSpansForExpectedAt(row: Int): IntRange {
+        val farthest = max(spansForExpectedAt(row), Rules.shared.vouchedJoinSpan)
+        return PAIR..farthest
+    }
+
+    fun joinedExpected(
+        row: Int,
+        column: Int,
+        span: Int,
+    ): Double {
+        val parts = expected.subList(row - span + 1, row + 1)
+        val joined = parts.joinToString("")
+        val wordBefore = if (row >= span) expected[row - span] else null
+        return when {
+            !joinable(parts) || heard[column].isEmpty() -> mismatchPenalty
+            equivalent?.invoke(joined, heard[column], wordBefore) == true -> 1.0
+            span > PAIR -> Double.NEGATIVE_INFINITY
+            else -> worth(similarity(joined, heard[column]), joinThreshold)
+        }
+    }
+
+    fun joinedPair(
+        row: Int,
+        column: Int,
+    ): Double {
+        val written = expected[row - 1] + expected[row]
+        val said = heard[column - 1] + heard[column]
+        val wordBefore = if (row > 1) expected[row - PAIR] else null
+        return when {
+            !joinable(expected.subList(row - 1, row + 1)) || !joinable(heard.subList(column - 1, column + 1)) ->
+                mismatchPenalty
+            equivalent?.invoke(written, said, wordBefore) == true -> 1.0
+            else -> worth(similarity(written, said), joinThreshold)
+        }
+    }
+
+    private fun worth(
+        similarity: Double,
+        bar: Double,
+    ): Double = if (similarity >= bar) similarity else mismatchPenalty
+}

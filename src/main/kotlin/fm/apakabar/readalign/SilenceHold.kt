@@ -1,5 +1,6 @@
 package fm.apakabar.readalign
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -71,6 +72,12 @@ object SilenceHold {
      * to edge and for two with a gap between their marks alike, since the gap can lie in
      * the next word's own sound. The edge goes no further than the middle of either word,
      * so a short word keeps the pause after it, and words whose marks overlap keep them.
+     *
+     * Where the edge two words share lies in a pause, or no further from one than
+     * `least_widening`, both words meet in the middle of that pause, and so do two words
+     * whose marks leave a gap inside one pause. Left at the edge of the pause, the cut
+     * plays the first of the next word's sound with the word before, or takes it from
+     * the word it opens.
      */
     fun widened(
         marks: List<WordSpan>,
@@ -155,7 +162,7 @@ object SilenceHold {
             return if (wentQuiet && movesEnough(end - mark)) end else mark
         }
 
-        private fun movesEnough(distance: Double): Boolean =
+        fun movesEnough(distance: Double): Boolean =
             (distance * sampleRate).roundToLong() >= (Rules.shared.leastWidening * sampleRate).roundToLong()
 
         fun inSample(time: Double): Long = (time * sampleRate).roundToLong()
@@ -197,10 +204,22 @@ object SilenceHold {
         limit: Double,
     ): Double? {
         val loud = edgesInSound(word, following, loudness)
-        if (loud.isEmpty()) return null
-        val lowest = (word.start + word.end) / 2
-        val highest = (following.start + following.end) / 2
-        return pauses
+        val between = (word.start + word.end) / 2..(following.start + following.end) / 2
+        return when {
+            loud.isNotEmpty() -> nearestPause(loud, pauses, loudness, limit, between)
+            loudness.inSample(word.end) > loudness.inSample(following.start) -> null
+            else -> middleOfPause(word.end, following.start, pauses, loudness)
+        }?.takeIf { it in between }
+    }
+
+    private fun nearestPause(
+        loud: List<EdgeInSound>,
+        pauses: List<IntRange>,
+        loudness: Loudness,
+        limit: Double,
+        between: ClosedFloatingPointRange<Double>,
+    ): Double? =
+        pauses
             .mapNotNull { run ->
                 val from = run.first * loudness.eachFrame
                 val to = (run.last + 1) * loudness.eachFrame
@@ -209,9 +228,23 @@ object SilenceHold {
                         .mapNotNull { edge -> edge.distanceTo(from, to) }
                         .minOrNull() ?: Double.POSITIVE_INFINITY
                 val middle = (from + to) / 2
-                if (distance <= limit && middle in lowest..highest) distance to middle else null
+                if (distance <= limit && middle in between) distance to middle else null
             }.minByOrNull { it.first }
             ?.second
+
+    private fun middleOfPause(
+        end: Double,
+        start: Double,
+        pauses: List<IntRange>,
+        loudness: Loudness,
+    ): Double? {
+        val near = Rules.shared.leastWidening
+        val run =
+            pauses.firstOrNull { run ->
+                run.first * loudness.eachFrame - near <= end && start <= (run.last + 1) * loudness.eachFrame + near
+            } ?: return null
+        val middle = (run.first + run.last + 1) * loudness.eachFrame / 2
+        return middle.takeIf { loudness.movesEnough(max(abs(middle - end), abs(middle - start))) }
     }
 
     private fun edgesInSound(

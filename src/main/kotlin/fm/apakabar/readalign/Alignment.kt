@@ -32,7 +32,7 @@ internal class Alignment(
                         best = max(best, score[row - 1][column - span] + moves.joinedHeard(row - 1, column - 1, span))
                     }
                 }
-                for (span in PAIR..minOf(row, Rules.shared.vouchedJoinSpan)) {
+                for (span in moves.joinedExpectedSpans(row, column - 1)) {
                     best = max(best, score[row - span][column - 1] + moves.joinedExpected(row - 1, column - 1, span))
                 }
                 if (row >= PAIR && column >= PAIR) {
@@ -105,7 +105,7 @@ internal class Alignment(
         row: Int,
         column: Int,
     ): Int? =
-        (PAIR..minOf(row, Rules.shared.vouchedJoinSpan)).firstOrNull { span ->
+        moves.joinedExpectedSpans(row, column - 1).firstOrNull { span ->
             score[row][column] == score[row - span][column - 1] + moves.joinedExpected(row - 1, column - 1, span)
         }
 

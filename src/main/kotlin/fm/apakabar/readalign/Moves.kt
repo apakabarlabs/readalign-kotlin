@@ -56,13 +56,20 @@ internal class Moves(
         val parts = expected.subList(row - span + 1, row + 1)
         val joined = parts.joinToString("")
         val wordBefore = if (row >= span) expected[row - span] else null
+        val spelledOut = { joinable(parts) && heard[column].isNotEmpty() && fold(joined) == fold(heard[column]) }
         return when {
+            span > Rules.shared.vouchedJoinSpan -> if (spelledOut()) 1.0 else Double.NEGATIVE_INFINITY
             !joinable(parts) || heard[column].isEmpty() -> mismatchPenalty
             equivalent?.invoke(joined, heard[column], wordBefore) == true -> 1.0
-            span > PAIR -> Double.NEGATIVE_INFINITY
+            span > PAIR -> if (spelledOut()) 1.0 else Double.NEGATIVE_INFINITY
             else -> worth(similarity(joined, heard[column]), joinThreshold)
         }
     }
+
+    fun joinedExpectedSpans(
+        row: Int,
+        column: Int,
+    ): IntRange = PAIR..minOf(row, max(Rules.shared.vouchedJoinSpan, heard[column].length))
 
     fun joinedPair(
         row: Int,

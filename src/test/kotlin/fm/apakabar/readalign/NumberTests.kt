@@ -48,7 +48,7 @@ class NumberTests {
             DynamicTest.dynamicTest(code) {
                 val numerals = checkNotNull(Numerals.of(code))
                 for (value in 0 until numerals.limit step 997) {
-                    assertTrue(numerals.cardinal(value).isNotEmpty(), "$code $value")
+                    assertTrue(numerals.cardinal(value) != null, "$code $value")
                 }
             }
         }

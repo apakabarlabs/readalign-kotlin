@@ -113,25 +113,40 @@ fun spoken(tokens: List<RecognizedWord>): List<RecognizedWord> {
     return words.mapNotNull(::trimmed)
 }
 
+private val SAID_TYPES =
+    setOf(
+        Character.UPPERCASE_LETTER,
+        Character.LOWERCASE_LETTER,
+        Character.TITLECASE_LETTER,
+        Character.MODIFIER_LETTER,
+        Character.OTHER_LETTER,
+        Character.NON_SPACING_MARK,
+        Character.COMBINING_SPACING_MARK,
+        Character.ENCLOSING_MARK,
+        Character.DECIMAL_DIGIT_NUMBER,
+        Character.LETTER_NUMBER,
+        Character.OTHER_NUMBER,
+    ).map { it.toInt() }.toSet()
+
 private fun trimmed(word: RecognizedWord): RecognizedWord? {
-    val text =
-        word.text
-            .codePoints()
-            .toArray()
-            .map { String(Character.toChars(it)) }
+    val found =
+        clusters(word.text).flatMap { cluster ->
+            val figure = isFigure(cluster)
+            cluster.codePoints().toArray().map { String(Character.toChars(it)) to figure }
+        }
 
     fun stays(
         index: Int,
         neighbour: Int,
     ): Boolean =
-        Character.isLetterOrDigit(text[index].codePointAt(0)) ||
-            (isSign(text[index]) && neighbour in text.indices && isFigure(text[neighbour]))
+        Character.getType(found[index].first.codePointAt(0)) in SAID_TYPES ||
+            (isSign(found[index].first) && found.getOrNull(neighbour)?.second == true)
 
     var start = 0
-    var end = text.size
+    var end = found.size
     while (start < end && !stays(start, start + 1)) start += 1
     while (end > start && !stays(end - 1, end - 2)) end -= 1
-    val kept = text.subList(start, end).joinToString("")
+    val kept = found.subList(start, end).joinToString("") { it.first }
     return if (start < end) RecognizedWord(kept, word.start, word.end) else null
 }
 

@@ -21,10 +21,9 @@ internal class NumberMoves(
         val same =
             when {
                 written == said -> true
-                writtenReadings != null && saidReadings != null ->
-                    writtenReadings.parted.any { it in saidReadings.parted }
-                writtenReadings != null -> !hasFigures(said) && fold(said) in writtenReadings.said
-                saidReadings != null -> !hasFigures(written) && fold(written) in saidReadings.said
+                writtenReadings != null && saidReadings != null -> writtenReadings.shares(saidReadings)
+                writtenReadings != null -> !hasFigures(said) && writtenReadings.says(fold(said))
+                saidReadings != null -> !hasFigures(written) && saidReadings.says(fold(written))
                 else -> false
             }
         return if (same) 1.0 else mismatch
@@ -58,7 +57,8 @@ internal class NumberMoves(
         return token.isNotEmpty() && parts.all { it.isNotEmpty() } && fold(parts.joinToString("")) == fold(token)
     }
 
-    fun longestForExpected(row: Int): Int = expectedReadings[row]?.longest ?: 0
+    fun longestForExpected(row: Int): Int =
+        maxOf(expectedReadings[row]?.longest ?: 0, if (hasFigures(expected[row])) expected[row].length else 0)
 
     fun longestForHeard(column: Int): Int = heardReadings[column]?.longest ?: 0
 
@@ -66,7 +66,7 @@ internal class NumberMoves(
         parts: List<String>,
         readings: Readings?,
     ): Double {
-        val said = readings != null && joinable(parts) && fold(parts.joinToString("")) in readings.said
+        val said = readings != null && joinable(parts) && readings.says(fold(parts.joinToString("")))
         return if (said) 1.0 else Double.NEGATIVE_INFINITY
     }
 }

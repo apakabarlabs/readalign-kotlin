@@ -25,20 +25,16 @@ internal data class NumberOrdinal(
     val marks: List<String>,
 )
 
-internal data class Saying(
-    val head: String,
-    val last: String,
-    val value: Long,
-    val words: Int,
-) {
-    val whole: String get() = head + last
-}
-
 internal class Readings(
-    val parted: Set<String>,
-    val longest: Int,
+    said: Said,
 ) {
-    val said: Set<String> = parted.map { it.replace(PAUSE, "") }.toSet()
+    val longest: Int = said.longest
+    private val parted = Automaton(said, keepingPauses = true)
+    private val spoken = Automaton(said, keepingPauses = false)
+
+    fun says(words: String): Boolean = spoken.accepts(words)
+
+    fun shares(other: Readings): Boolean = parted.meets(other.parted)
 }
 
 /** How one language says a number, read from `numbers.yaml`. */
@@ -49,12 +45,12 @@ class Numerals private constructor(
 
     internal val limit: Long get() = spelling.limit
 
-    internal fun cardinal(value: Long): List<Saying> = spelling.cardinal(value)
+    internal fun cardinal(value: Long): Said? = spelling.cardinal(value)
 
     fun reads(
         token: String,
         words: String,
-    ): Boolean = readings(token)?.said?.contains(plain(words)) == true
+    ): Boolean = readings(token)?.says(plain(words)) == true
 
     fun agree(
         written: String,
@@ -66,37 +62,29 @@ class Numerals private constructor(
         val one = readings(written)
         val other = readings(said)
         return when {
-            one != null && other != null -> one.parted.any { it in other.parted }
-            one != null -> !hasFigures(right) && plain(said) in one.said
-            other != null -> !hasFigures(left) && plain(written) in other.said
+            one != null && other != null -> one.shares(other)
+            one != null -> !hasFigures(right) && one.says(plain(said))
+            other != null -> !hasFigures(left) && other.says(plain(written))
             else -> false
         }
     }
 
-    internal fun readings(token: String): Readings? =
-        runs(token)
-            ?.let(::sayingsOf)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { sayings -> Readings(sayings.map { it.whole }.toSet(), sayings.maxOf { it.words }) }
+    internal fun readings(token: String): Readings? = runs(token)?.let(::saidOf)?.let(::Readings)
 
-    private fun sayingsOf(runs: List<NumeralRun>): Set<Saying>? {
-        var sayings: Set<Saying>? = setOf(Saying("", "", 0, 0))
+    private fun saidOf(runs: List<NumeralRun>): Said? {
+        val parts = mutableListOf<Said>()
         var index = 0
-        while (index < runs.size && sayings != null) {
+        while (index < runs.size) {
             val ordinalOnly = isOrdinalMark(runs.getOrNull(index + 1))
-            val options =
+            val part =
                 when (val run = runs[index]) {
                     is NumeralRun.Figures -> number(run, ordinalOnly)
-                    is NumeralRun.Letters -> listOf(Saying("", run.said, 0, 1))
-                }
-            sayings =
-                options
-                    ?.takeIf { it.size <= MOST_READINGS }
-                    ?.let { following -> followed(sayings, following) }
-                    ?.takeIf { it.size <= MOST_READINGS }
+                    is NumeralRun.Letters -> Said.Word(run.said, 1, 0)
+                } ?: return null
+            parts += part
             index += if (runs[index] is NumeralRun.Figures && ordinalOnly) 2 else 1
         }
-        return sayings
+        return Said.All(parts)
     }
 
     private fun isOrdinalMark(run: NumeralRun?): Boolean {
@@ -104,60 +92,36 @@ class Numerals private constructor(
         return run is NumeralRun.Letters && marks.any { it.isNotEmpty() && plain(it) == run.said }
     }
 
-    private fun followed(
-        before: Set<Saying>,
-        options: List<Saying>,
-    ): Set<Saying> =
-        before
-            .flatMap { saying ->
-                options.map { Saying(saying.whole + it.head, it.last, it.value, saying.words + it.words) }
-            }.toSet()
-
     private fun number(
         run: NumeralRun.Figures,
         ordinalOnly: Boolean,
-    ): List<Saying>? {
-        val cardinal = spelling.said(run)?.takeIf { it.isNotEmpty() && it.size <= MOST_READINGS }
+    ): Said? {
+        val cardinal = spelling.said(run)
         val said = cardinal?.let { spoken(it, ordinalOnly) }
         return said?.let { signed(it, run.sign) }
     }
 
     private fun spoken(
-        cardinal: Set<Saying>,
+        cardinal: Said,
         ordinalOnly: Boolean,
-    ): List<Saying>? {
+    ): Said? {
         val ordinal = language.ordinal
-        return when {
-            ordinal == null -> if (ordinalOnly) null else cardinal.toList()
-            ordinalOnly -> cardinal.flatMap { ordinals(it, ordinal) }
-            "" in ordinal.marks -> cardinal.toList() + cardinal.flatMap { ordinals(it, ordinal) }
-            else -> cardinal.toList()
-        }
+        val asOrdinal = ordinal != null && (ordinalOnly || "" in ordinal.marks)
+        val made = if (asOrdinal) ordinal?.let { OrdinalSpelling(it).ordinalOf(cardinal) } else null
+        return Said.either(listOfNotNull(cardinal.takeIf { !ordinalOnly }, made))
     }
 
     private fun signed(
-        said: List<Saying>,
+        said: Said,
         sign: String?,
-    ): List<Saying>? =
+    ): Said? =
         if (sign == null) {
             said
         } else {
             language.signs?.get(sign)?.let { forms ->
-                said.flatMap { saying ->
-                    forms.map { Saying(saying.whole, plain(it), saying.value, saying.words + count(it)) }
-                }
+                Said.All(listOf(said, Said.Either(forms.map { Said.Word(plain(it), count(it), 0) })))
             }
         }
-
-    private fun ordinals(
-        saying: Saying,
-        ordinal: NumberOrdinal,
-    ): List<Saying> {
-        val stems = ordinal.stems?.get(saying.value)?.map(::plain) ?: listOf(saying.last)
-        return stems.flatMap { stem ->
-            ordinal.endings.map { Saying(saying.head, stem + plain(it), saying.value, saying.words) }
-        }
-    }
 
     companion object {
         /** Whether this character, as a reader sees it, is one of the figures `0` to `9`. */
@@ -186,8 +150,6 @@ class Numerals private constructor(
 }
 
 internal const val PAUSE = "|"
-
-internal const val MOST_READINGS = 100_000
 
 internal fun plain(form: String): String = fold(normalize(form))
 

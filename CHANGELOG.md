@@ -31,7 +31,8 @@
 - `align` takes `language: SpokenLanguage` in place of `weighting`: both the weighting and
   the numerals belong to the language of the passage. A caller that passed
   `weighting = w` passes `language = SpokenLanguage(w)`. Without numerals, a number heard
-  in figures and printed in words is unmatched, as before. The Swift and Python ports
+  in figures and printed in words is unmatched, as before, and a number with a sign no
+  longer matches the same figures without it. The Swift and Python ports
   change the same way in 0.25.0.
 
 ## 0.24.0

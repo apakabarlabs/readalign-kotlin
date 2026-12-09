@@ -9,12 +9,11 @@ internal class Moves(
     private val threshold: Double,
     private val equivalent: ((String, String, String?) -> Boolean)?,
     private val printedParts: List<Int>,
+    private val numbers: NumberMoves,
 ) {
     private val mismatchPenalty = Rules.shared.mismatchPenalty
 
     val joinThreshold: Double get() = max(threshold, Rules.shared.joinFloor)
-
-    private fun joinable(words: List<String>): Boolean = words.all { it.isNotEmpty() }
 
     private fun before(row: Int): String? = if (row > 0) expected[row - 1] else null
 
@@ -23,7 +22,8 @@ internal class Moves(
         column: Int,
     ): Double {
         if (equivalent?.invoke(expected[row], heard[column], before(row)) == true) return 1.0
-        return worth(similarity(expected[row], heard[column]), threshold)
+        return numbers.straight(row, column, mismatchPenalty)
+            ?: worth(similarity(expected[row], heard[column]), threshold)
     }
 
     fun joinedHeard(
@@ -33,7 +33,9 @@ internal class Moves(
     ): Double {
         val parts = heard.subList(column - span + 1, column + 1)
         val joined = parts.joinToString("")
+        val number = numbers.joinedHeard(row, parts)
         return when {
+            number != null -> number
             !joinable(parts) || expected[row].isEmpty() -> mismatchPenalty
             equivalent?.invoke(expected[row], joined, before(row)) == true -> 1.0
             span > spansForExpectedAt(row) -> Double.NEGATIVE_INFINITY
@@ -44,7 +46,7 @@ internal class Moves(
     fun spansForExpectedAt(row: Int): Int = max(Rules.shared.joinSpan, printedParts[row])
 
     fun consideredSpansForExpectedAt(row: Int): IntRange {
-        val farthest = max(spansForExpectedAt(row), Rules.shared.vouchedJoinSpan)
+        val farthest = maxOf(spansForExpectedAt(row), Rules.shared.vouchedJoinSpan, numbers.longestForExpected(row))
         return PAIR..farthest
     }
 
@@ -57,7 +59,9 @@ internal class Moves(
         val joined = parts.joinToString("")
         val wordBefore = if (row >= span) expected[row - span] else null
         val spelledOut = { joinable(parts) && heard[column].isNotEmpty() && fold(joined) == fold(heard[column]) }
+        val number = numbers.joinedExpected(parts, column)
         return when {
+            number != null -> number
             span > Rules.shared.vouchedJoinSpan -> if (spelledOut()) 1.0 else Double.NEGATIVE_INFINITY
             !joinable(parts) || heard[column].isEmpty() -> mismatchPenalty
             equivalent?.invoke(joined, heard[column], wordBefore) == true -> 1.0
@@ -69,7 +73,10 @@ internal class Moves(
     fun joinedExpectedSpans(
         row: Int,
         column: Int,
-    ): IntRange = PAIR..minOf(row, max(Rules.shared.vouchedJoinSpan, heard[column].length))
+    ): IntRange {
+        val farthest = maxOf(Rules.shared.vouchedJoinSpan, heard[column].length, numbers.longestForHeard(column))
+        return PAIR..minOf(row, farthest)
+    }
 
     fun joinedPair(
         row: Int,

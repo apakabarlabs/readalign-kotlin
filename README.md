@@ -142,6 +142,7 @@ A weight that is not a finite number is read as one rather than trusted: a compa
 ```kotlin
 import fm.apakabar.readalign.EvenWeighting
 import fm.apakabar.readalign.RecognizedWord
+import fm.apakabar.readalign.SpokenLanguage
 import fm.apakabar.readalign.TranscriptAligner
 
 val spans = TranscriptAligner.align(
@@ -152,11 +153,31 @@ val spans = TranscriptAligner.align(
         RecognizedWord("suma", 2.0, 2.8),
     ),
     duration = 4.0,
-    weighting = EvenWeighting(),
+    language = SpokenLanguage(weighting = EvenWeighting()),
 )
 
 check(spans[1].start == 1.0)
 ```
+
+### Numbers
+
+A recogniser writes most numbers it hears in figures, and a text prints them in words. Given the language, a token with figures matches the words that say it, however many there are:
+
+```kotlin
+import fm.apakabar.readalign.Numerals
+import fm.apakabar.readalign.TranscriptAligner
+
+val matches = TranscriptAligner.pair(
+    expected = listOf("Nací", "en", "mil", "novecientos", "noventa", "y", "seis"),
+    heard = listOf("Nací", "en", "1996"),
+    threshold = TranscriptAligner.matchThreshold,
+    numerals = Numerals.of("spa"),
+)
+
+check(matches.last().expected == 2 until 7)
+```
+
+`align` takes the same through `SpokenLanguage(weighting, numerals)`. How each language says a number is `numbers.yaml`, synced from the Swift library, whose README describes it under "Numbers". `Numerals.of` answers null for a language that is not there.
 
 ## Install
 

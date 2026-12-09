@@ -25,6 +25,7 @@ class PairTests {
         val expected: List<String>,
         val heard: List<String>,
         val threshold: Double,
+        val language: String? = null,
         val equivalent: List<EquivalentEntry>? = null,
         val want: List<Pairing>? = null,
         @SerialName("want_absent") val wantAbsent: List<Pairing>? = null,
@@ -58,6 +59,7 @@ class PairTests {
                             heard = case.heard,
                             threshold = case.threshold,
                             equivalent = patch(case.equivalent),
+                            numerals = case.language?.let { checkNotNull(Numerals.of(it)) },
                         )
                     for (wanted in case.want.orEmpty()) {
                         assertTrue(

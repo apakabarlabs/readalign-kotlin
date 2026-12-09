@@ -24,6 +24,12 @@ data class WordSpan(
  * what it was trained on, so words are paired by how alike they look on paper, and a word
  * left unpaired has its time taken from the words around it.
  */
+
+data class SpokenLanguage(
+    val weighting: SpeechWeighting = EnglishSyllableWeighting(),
+    val numerals: Numerals? = null,
+)
+
 object TranscriptAligner {
     val matchThreshold: Double get() = Rules.shared.matchThreshold
 
@@ -37,12 +43,12 @@ object TranscriptAligner {
         expected: List<String>,
         heard: List<RecognizedWord>,
         duration: Double,
-        weighting: SpeechWeighting = EnglishSyllableWeighting(),
+        language: SpokenLanguage = SpokenLanguage(),
         equivalent: ((String, String, String?) -> Boolean)? = null,
     ): List<WordSpan> {
         if (expected.isEmpty() || heard.isEmpty()) return emptyList()
-        val pairs = match(expected, heard, weighting, equivalent)
-        return fill(expected, pairs, duration, weighting)
+        val pairs = match(expected, heard, language.weighting, equivalent, language.numerals)
+        return fill(expected, pairs, duration, language.weighting)
     }
 
     /** Which written word came back as which heard word. */
@@ -51,6 +57,7 @@ object TranscriptAligner {
         heard: List<String>,
         threshold: Double,
         equivalent: ((String, String, String?) -> Boolean)? = null,
+        numerals: Numerals? = null,
     ): List<WordMatch> {
         if (expected.isEmpty() || heard.isEmpty()) return emptyList()
         val alignment =
@@ -60,6 +67,13 @@ object TranscriptAligner {
                 threshold = threshold,
                 equivalent = equivalent,
                 printedParts = expected.map(::printedParts),
+                numbers =
+                    NumberMoves(
+                        expected.map(::normalize),
+                        heard.map(::normalize),
+                        expected.map { numerals?.readings(it) },
+                        heard.map { numerals?.readings(it) },
+                    ),
             )
         return alignment.matches(alignment.scores())
     }
@@ -69,9 +83,10 @@ object TranscriptAligner {
         heard: List<RecognizedWord>,
         weighting: SpeechWeighting = EnglishSyllableWeighting(),
         equivalent: ((String, String, String?) -> Boolean)? = null,
+        numerals: Numerals? = null,
     ): Map<Int, RecognizedWord> {
         val placed = mutableMapOf<Int, RecognizedWord>()
-        for (match in pair(expected, heard.map { it.text }, matchThreshold, equivalent)) {
+        for (match in pair(expected, heard.map { it.text }, matchThreshold, equivalent, numerals)) {
             val start = heard[match.heard.first].start
             val end = heard[match.heard.last].end
             val said = heard[match.heard.first].text

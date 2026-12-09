@@ -104,6 +104,19 @@ class ReadmeTests {
     }
 
     @Test
+    fun `a number heard in figures matches the words printed for it`() {
+        val matches =
+            TranscriptAligner.pair(
+                expected = listOf("Nací", "en", "mil", "novecientos", "noventa", "y", "seis"),
+                heard = listOf("Nací", "en", "1996"),
+                threshold = TranscriptAligner.matchThreshold,
+                numerals = Numerals.of("spa"),
+            )
+
+        assertEquals(2 until 7, matches.last().expected)
+    }
+
+    @Test
     fun `another language brings its own weighting`() {
         val spans =
             TranscriptAligner.align(
@@ -115,7 +128,7 @@ class ReadmeTests {
                         RecognizedWord("suma", 2.0, 2.8),
                     ),
                 duration = 4.0,
-                weighting = EvenWeighting(),
+                language = SpokenLanguage(weighting = EvenWeighting()),
             )
 
         assertEquals(1.0, spans[1].start)

@@ -51,7 +51,7 @@ class AlignTests {
                             expected = alignmentCase.expected,
                             heard = alignmentCase.heard.map { it.recognized },
                             duration = alignmentCase.duration,
-                            weighting = (alignmentCase.weighting ?: WeightingName.ENGLISH).weighting,
+                            language = SpokenLanguage((alignmentCase.weighting ?: WeightingName.ENGLISH).weighting),
                             equivalent = patch(alignmentCase.equivalent),
                         )
 

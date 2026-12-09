@@ -61,10 +61,12 @@ class CorpusCopyTests {
         private val SHARED =
             listOf(
                 "Sources/ReadAlign/Resources/rules.yaml" to "/fm/apakabar/readalign/rules.yaml",
+                "Sources/ReadAlign/Resources/numbers.yaml" to "/fm/apakabar/readalign/numbers.yaml",
                 "Tests/ReadAlignTests/Resources/align_tests.yaml" to "/align_tests.yaml",
                 "Tests/ReadAlignTests/Resources/fill_tests.yaml" to "/fill_tests.yaml",
                 "Tests/ReadAlignTests/Resources/hold_tests.yaml" to "/hold_tests.yaml",
                 "Tests/ReadAlignTests/Resources/match_tests.yaml" to "/match_tests.yaml",
+                "Tests/ReadAlignTests/Resources/number_tests.yaml" to "/number_tests.yaml",
                 "Tests/ReadAlignTests/Resources/pair_tests.yaml" to "/pair_tests.yaml",
                 "Tests/ReadAlignTests/Resources/piece_tests.yaml" to "/piece_tests.yaml",
                 "Tests/ReadAlignTests/Resources/widen_tests.yaml" to "/widen_tests.yaml",

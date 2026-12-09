@@ -1,0 +1,54 @@
+package fm.apakabar.readalign
+
+internal fun joinable(words: List<String>): Boolean = words.all { it.isNotEmpty() && !hasFigures(it) }
+
+internal class NumberMoves(
+    private val expected: List<String>,
+    private val heard: List<String>,
+    private val expectedReadings: List<Readings?>,
+    private val heardReadings: List<Readings?>,
+) {
+    fun straight(
+        row: Int,
+        column: Int,
+        mismatch: Double,
+    ): Double? {
+        val written = expected[row]
+        val said = heard[column]
+        if (!hasFigures(written) && !hasFigures(said)) return null
+        val writtenReadings = expectedReadings[row]
+        val saidReadings = heardReadings[column]
+        val same =
+            when {
+                written == said -> true
+                writtenReadings != null && saidReadings != null ->
+                    writtenReadings.parted.any { it in saidReadings.parted }
+                writtenReadings != null -> !hasFigures(said) && fold(said) in writtenReadings.said
+                saidReadings != null -> !hasFigures(written) && fold(written) in saidReadings.said
+                else -> false
+            }
+        return if (same) 1.0 else mismatch
+    }
+
+    fun joinedHeard(
+        row: Int,
+        parts: List<String>,
+    ): Double? = if (hasFigures(expected[row])) worth(parts, expectedReadings[row]) else null
+
+    fun joinedExpected(
+        parts: List<String>,
+        column: Int,
+    ): Double? = if (hasFigures(heard[column])) worth(parts, heardReadings[column]) else null
+
+    fun longestForExpected(row: Int): Int = expectedReadings[row]?.longest ?: 0
+
+    fun longestForHeard(column: Int): Int = heardReadings[column]?.longest ?: 0
+
+    private fun worth(
+        parts: List<String>,
+        readings: Readings?,
+    ): Double {
+        val said = readings != null && joinable(parts) && fold(parts.joinToString("")) in readings.said
+        return if (said) 1.0 else Double.NEGATIVE_INFINITY
+    }
+}

@@ -52,8 +52,21 @@ internal fun letters(word: String): List<String> {
     return clusters(composed).filter(::isLetter)
 }
 
+private fun isPunctuationCluster(cluster: String): Boolean = cluster.length == 1 && isPunctuation(cluster[0])
+
 /** What a recogniser drops or invents, taken off both sides before they are compared. */
-fun normalize(word: String): String = letters(word).joinToString("")
+fun normalize(word: String): String {
+    val found = clusters(Normalizer.normalize(word, Normalizer.Form.NFC).lowercase())
+
+    fun figureAt(index: Int): Boolean = index in found.indices && found[index].length == 1 && isFigure(found[index][0])
+
+    return found.indices
+        .filter { index ->
+            isLetter(found[index]) ||
+                figureAt(index) ||
+                (figureAt(index - 1) && figureAt(index + 1) && isPunctuationCluster(found[index]))
+        }.joinToString("") { found[it] }
+}
 
 internal fun printedParts(word: String): Int = max(word.split("-").count { it.isNotEmpty() }, 1)
 
@@ -100,8 +113,20 @@ fun spoken(tokens: List<RecognizedWord>): List<RecognizedWord> {
 }
 
 private fun trimmed(word: RecognizedWord): RecognizedWord? {
-    val text = word.text.trim { !it.isLetterOrDigit() }
-    return if (text.isEmpty()) null else RecognizedWord(text, word.start, word.end)
+    val text = word.text
+
+    fun stays(
+        index: Int,
+        neighbour: Int,
+    ): Boolean =
+        text[index].isLetterOrDigit() ||
+            (isSign(text[index]) && neighbour in text.indices && isFigure(text[neighbour]))
+
+    var start = 0
+    var end = text.length
+    while (start < end && !stays(start, start + 1)) start += 1
+    while (end > start && !stays(end - 1, end - 2)) end -= 1
+    return if (start < end) RecognizedWord(text.substring(start, end), word.start, word.end) else null
 }
 
 /**

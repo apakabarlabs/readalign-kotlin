@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.25.0
+
+### Added
+- `Numerals.of(code)` says how a language says a number, from `numbers.yaml`, shared by
+  every port; `eng`, `spa` and `srp` are there, and `Numerals.languageCodes` lists them.
+  It answers null for a language that is not there.
+- `pair` takes `numerals`, and `align` takes it in `SpokenLanguage(weighting, numerals)`.
+  With it, a token with figures matches the words that say it, on either side and however
+  many words they take: `34` matches `thirty-four`, `1996` matches
+  `mil novecientos noventa y seis`, `21st` matches `twenty-first`, `$12` matches
+  `twelve dollars`. Two tokens with figures match when they say the same number: `4:30`
+  and `4.30`, `1,000` and `1000`.
+- `Numerals.reads` and `Numerals.agree` answer the same question for one token, for a
+  caller that decides what counts as said.
+
+### Changed
+- `normalize` keeps figures and a punctuation mark between two of them: `34` stays `34`,
+  `2.5` stays `2.5`. A token with figures is no longer passed over as empty; it matches
+  only the same figures, or the words that say it, and never by likeness, so `1983` no
+  longer pairs with `1985`.
+- `spoken` keeps a currency sign, `%` or `‰` touching figures: `$12,` is `$12`.
+- `align` takes `language: SpokenLanguage` in place of `weighting`: both the weighting and
+  the numerals belong to the language of the passage. A caller that passed
+  `weighting = w` passes `language = SpokenLanguage(w)`. Without numerals, a number heard
+  in figures and printed in words is unmatched, as before. The Swift and Python ports
+  change the same way in 0.25.0.
+
 ## 0.24.0
 
 ### Changed

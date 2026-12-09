@@ -14,9 +14,10 @@ internal class Alignment(
     private val threshold: Double,
     equivalent: ((String, String, String?) -> Boolean)?,
     printedParts: List<Int>,
+    numbers: NumberMoves,
 ) {
     private val gapPenalty = Rules.shared.gapPenalty
-    private val moves = Moves(expected, heard, threshold, equivalent, printedParts)
+    private val moves = Moves(expected, heard, threshold, equivalent, printedParts, numbers)
 
     fun scores(): Array<DoubleArray> {
         val score = Array(expected.size + 1) { DoubleArray(heard.size + 1) }

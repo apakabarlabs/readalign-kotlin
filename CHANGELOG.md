@@ -14,13 +14,20 @@
   and `4.30`, `1,000` and `1000`.
 - `Numerals.reads` and `Numerals.agree` answer the same question for one token, for a
   caller that decides what counts as said.
+- `Numerals.isFigure`, `Numerals.isSign` and `Numerals.isPunctuation` tell whether a
+  character, given as the `String` a reader sees as one, is a figure, a sign or a mark
+  that a token with figures keeps, for a tokenizer that cuts words the way this library
+  reads them.
 
 ### Changed
-- `normalize` keeps figures and a punctuation mark between two of them: `34` stays `34`,
-  `2.5` stays `2.5`. A token with figures is no longer passed over as empty; it matches
+- `normalize` keeps figures, a punctuation mark between two of them and a currency sign,
+  `%` or `‰` touching them: `34` stays `34`, `2.5` stays `2.5`, `$12` stays `$12` and no
+  longer equals `12`. A token with figures is no longer passed over as empty; it matches
   only the same figures, or the words that say it, and never by likeness, so `1983` no
   longer pairs with `1985`.
 - `spoken` keeps a currency sign, `%` or `‰` touching figures: `$12,` is `$12`.
+- A token with figures matches words heard apart that, joined, are the token written
+  together, with or without numerals: `COVID-19` matches `COVID 19`.
 - `align` takes `language: SpokenLanguage` in place of `weighting`: both the weighting and
   the numerals belong to the language of the passage. A caller that passed
   `weighting = w` passes `language = SpokenLanguage(w)`. Without numerals, a number heard

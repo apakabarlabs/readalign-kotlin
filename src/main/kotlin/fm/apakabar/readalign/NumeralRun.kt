@@ -12,7 +12,7 @@ internal sealed interface NumeralRun {
     ) : NumeralRun
 }
 
-private val PERCENT_SIGNS = setOf('%', '‰')
+private val PERCENT_SIGNS = setOf("%", "‰")
 
 private val PUNCTUATION =
     setOf(
@@ -25,31 +25,45 @@ private val PUNCTUATION =
         Character.OTHER_PUNCTUATION,
     ).map { it.toInt() }.toSet()
 
-internal fun isFigure(character: Char): Boolean = character in '0'..'9'
+internal fun isFigure(character: String): Boolean = character.length == 1 && character[0] in '0'..'9'
 
-internal fun hasFigures(word: String): Boolean = word.any(::isFigure)
+internal fun hasFigures(word: String): Boolean = word.any { it in '0'..'9' }
 
-internal fun isSign(character: Char): Boolean =
-    Character.getType(character) == Character.CURRENCY_SYMBOL.toInt() || character in PERCENT_SIGNS
+private fun typeOfOne(character: String): Int? =
+    if (character.isNotEmpty() && character.codePointCount(0, character.length) == 1) {
+        Character.getType(character.codePointAt(0))
+    } else {
+        null
+    }
 
-internal fun isPunctuation(character: Char): Boolean {
-    val type = Character.getType(character)
+internal fun isSign(character: String): Boolean {
+    val type = typeOfOne(character)
+    return type == Character.CURRENCY_SYMBOL.toInt() || character in PERCENT_SIGNS
+}
+
+internal fun isPunctuation(character: String): Boolean {
+    val type = typeOfOne(character)
     return type in PUNCTUATION && character !in PERCENT_SIGNS
 }
 
+private fun figureAt(
+    token: List<String>,
+    index: Int,
+): Boolean = isFigure(token.getOrNull(index).orEmpty())
+
 private fun figuresIn(
-    token: String,
+    token: List<String>,
     from: Int,
 ): Triple<List<String>, List<String>, Int> {
     val groups = mutableListOf(StringBuilder())
     val marks = mutableListOf<String>()
     var index = from
-    while (index < token.length) {
+    while (index < token.size) {
         val current = token[index]
         when {
             isFigure(current) -> groups.last().append(current)
-            isPunctuation(current) && index + 1 < token.length && isFigure(token[index + 1]) -> {
-                marks += current.toString()
+            isPunctuation(current) && figureAt(token, index + 1) -> {
+                marks += current
                 groups += StringBuilder()
             }
             else -> break
@@ -59,7 +73,8 @@ private fun figuresIn(
     return Triple(groups.map { it.toString() }, marks, index)
 }
 
-internal fun runs(token: String): List<NumeralRun>? {
+internal fun runs(word: String): List<NumeralRun>? {
+    val token = clusters(word)
     val found = mutableListOf<NumeralRun>()
     var pendingSign: String? = null
     val letters = StringBuilder()
@@ -71,27 +86,26 @@ internal fun runs(token: String): List<NumeralRun>? {
         letters.setLength(0)
     }
 
-    while (index < token.length) {
+    while (index < token.size) {
         val character = token[index]
         if (isFigure(character)) {
             closeLetters()
             val (groups, marks, next) = figuresIn(token, index)
-            index = next
-            var sign = pendingSign
+            val after = token.getOrNull(next)?.takeIf(::isSign)
+            val signs = listOfNotNull(pendingSign, after)
+            if (signs.size > 1) return null
+            found += NumeralRun.Figures(groups, marks, signs.firstOrNull())
             pendingSign = null
-            if (index < token.length && isSign(token[index])) {
-                if (sign != null) return null
-                sign = token[index].toString()
-                index += 1
-            }
-            found += NumeralRun.Figures(groups, marks, sign)
+            index = if (after != null) next + 1 else next
             continue
         }
-        if (isSign(character) && index + 1 < token.length && isFigure(token[index + 1])) {
-            closeLetters()
-            pendingSign = character.toString()
-        } else {
-            letters.append(character)
+        when {
+            isSign(character) && figureAt(token, index + 1) -> {
+                closeLetters()
+                pendingSign = character
+            }
+            plain(character).isEmpty() -> closeLetters()
+            else -> letters.append(character)
         }
         index += 1
     }

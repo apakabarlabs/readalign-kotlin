@@ -52,19 +52,20 @@ internal fun letters(word: String): List<String> {
     return clusters(composed).filter(::isLetter)
 }
 
-private fun isPunctuationCluster(cluster: String): Boolean = cluster.length == 1 && isPunctuation(cluster[0])
-
 /** What a recogniser drops or invents, taken off both sides before they are compared. */
 fun normalize(word: String): String {
     val found = clusters(Normalizer.normalize(word, Normalizer.Form.NFC).lowercase())
 
-    fun figureAt(index: Int): Boolean = index in found.indices && found[index].length == 1 && isFigure(found[index][0])
+    fun figureAt(index: Int): Boolean = index in found.indices && isFigure(found[index])
+
+    fun signAt(index: Int): Boolean = isSign(found[index]) && (figureAt(index - 1) || figureAt(index + 1))
 
     return found.indices
         .filter { index ->
             isLetter(found[index]) ||
                 figureAt(index) ||
-                (figureAt(index - 1) && figureAt(index + 1) && isPunctuationCluster(found[index]))
+                signAt(index) ||
+                (figureAt(index - 1) && figureAt(index + 1) && isPunctuation(found[index]))
         }.joinToString("") { found[it] }
 }
 
@@ -113,20 +114,25 @@ fun spoken(tokens: List<RecognizedWord>): List<RecognizedWord> {
 }
 
 private fun trimmed(word: RecognizedWord): RecognizedWord? {
-    val text = word.text
+    val text =
+        word.text
+            .codePoints()
+            .toArray()
+            .map { String(Character.toChars(it)) }
 
     fun stays(
         index: Int,
         neighbour: Int,
     ): Boolean =
-        text[index].isLetterOrDigit() ||
+        Character.isLetterOrDigit(text[index].codePointAt(0)) ||
             (isSign(text[index]) && neighbour in text.indices && isFigure(text[neighbour]))
 
     var start = 0
-    var end = text.length
+    var end = text.size
     while (start < end && !stays(start, start + 1)) start += 1
     while (end > start && !stays(end - 1, end - 2)) end -= 1
-    return if (start < end) RecognizedWord(text.substring(start, end), word.start, word.end) else null
+    val kept = text.subList(start, end).joinToString("")
+    return if (start < end) RecognizedWord(kept, word.start, word.end) else null
 }
 
 /**

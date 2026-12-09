@@ -7,10 +7,10 @@ import kotlinx.serialization.builtins.serializer
 
 @Serializable
 internal data class NumberLanguage(
-    val numbers: Map<Int, List<String>>,
-    val scales: Map<Int, List<String>> = emptyMap(),
+    val numbers: Map<Long, List<String>>,
+    val scales: Map<Long, List<String>> = emptyMap(),
     val one: List<String> = emptyList(),
-    val joins: Map<Int, List<String>> = emptyMap(),
+    val joins: Map<Long, List<String>> = emptyMap(),
     val pairs: Boolean = false,
     val marks: Map<String, List<String>>? = null,
     val groups: List<String>? = null,
@@ -20,7 +20,7 @@ internal data class NumberLanguage(
 
 @Serializable
 internal data class NumberOrdinal(
-    val stems: Map<Int, List<String>>? = null,
+    val stems: Map<Long, List<String>>? = null,
     val endings: List<String>,
     val marks: List<String>,
 )
@@ -28,7 +28,7 @@ internal data class NumberOrdinal(
 internal data class Saying(
     val head: String,
     val last: String,
-    val value: Int,
+    val value: Long,
     val words: Int,
 ) {
     val whole: String get() = head + last
@@ -47,9 +47,9 @@ class Numerals private constructor(
 ) {
     private val spelling = FigureSpelling(language)
 
-    internal val limit: Int get() = spelling.limit
+    internal val limit: Long get() = spelling.limit
 
-    internal fun cardinal(value: Int): List<Saying> = spelling.cardinal(value)
+    internal fun cardinal(value: Long): List<Saying> = spelling.cardinal(value)
 
     fun reads(
         token: String,
@@ -89,7 +89,11 @@ class Numerals private constructor(
                     is NumeralRun.Figures -> number(run, ordinalOnly)
                     is NumeralRun.Letters -> listOf(Saying("", run.said, 0, 1))
                 }
-            sayings = options?.let { following -> followed(sayings, following) }
+            sayings =
+                options
+                    ?.takeIf { it.size <= MOST_READINGS }
+                    ?.let { following -> followed(sayings, following) }
+                    ?.takeIf { it.size <= MOST_READINGS }
             index += if (runs[index] is NumeralRun.Figures && ordinalOnly) 2 else 1
         }
         return sayings
@@ -113,8 +117,8 @@ class Numerals private constructor(
         run: NumeralRun.Figures,
         ordinalOnly: Boolean,
     ): List<Saying>? {
-        val cardinal = spelling.said(run)
-        val said = if (cardinal.isEmpty()) null else spoken(cardinal, ordinalOnly)
+        val cardinal = spelling.said(run)?.takeIf { it.isNotEmpty() && it.size <= MOST_READINGS }
+        val said = cardinal?.let { spoken(it, ordinalOnly) }
         return said?.let { signed(it, run.sign) }
     }
 
@@ -156,6 +160,15 @@ class Numerals private constructor(
     }
 
     companion object {
+        /** Whether this character, as a reader sees it, is one of the figures `0` to `9`. */
+        fun isFigure(character: String): Boolean = fm.apakabar.readalign.isFigure(character)
+
+        /** Whether this is a sign that stays in a token beside figures: a currency sign, `%` or `‰`. */
+        fun isSign(character: String): Boolean = fm.apakabar.readalign.isSign(character)
+
+        /** Whether this is a mark that stays in a token between two figures, as in `4.30`. */
+        fun isPunctuation(character: String): Boolean = fm.apakabar.readalign.isPunctuation(character)
+
         private val languages: Map<String, NumberLanguage> by lazy {
             val text =
                 checkNotNull(Numerals::class.java.getResourceAsStream("/fm/apakabar/readalign/numbers.yaml")) {
@@ -173,6 +186,8 @@ class Numerals private constructor(
 }
 
 internal const val PAUSE = "|"
+
+internal const val MOST_READINGS = 100_000
 
 internal fun plain(form: String): String = fold(normalize(form))
 

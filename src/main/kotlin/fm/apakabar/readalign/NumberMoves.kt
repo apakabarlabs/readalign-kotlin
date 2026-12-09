@@ -33,12 +33,30 @@ internal class NumberMoves(
     fun joinedHeard(
         row: Int,
         parts: List<String>,
-    ): Double? = if (hasFigures(expected[row])) worth(parts, expectedReadings[row]) else null
+    ): Double? =
+        when {
+            writtenTogether(parts, expected[row]) -> 1.0
+            hasFigures(expected[row]) -> worth(parts, expectedReadings[row])
+            else -> null
+        }
 
     fun joinedExpected(
         parts: List<String>,
         column: Int,
-    ): Double? = if (hasFigures(heard[column])) worth(parts, heardReadings[column]) else null
+    ): Double? =
+        when {
+            writtenTogether(parts, heard[column]) -> 1.0
+            hasFigures(heard[column]) -> worth(parts, heardReadings[column])
+            else -> null
+        }
+
+    private fun writtenTogether(
+        parts: List<String>,
+        token: String,
+    ): Boolean {
+        if (!hasFigures(token) && parts.none(::hasFigures)) return false
+        return token.isNotEmpty() && parts.all { it.isNotEmpty() } && fold(parts.joinToString("")) == fold(token)
+    }
 
     fun longestForExpected(row: Int): Int = expectedReadings[row]?.longest ?: 0
 

@@ -54,6 +54,12 @@ class NumberTests {
         }
 
     @Test
+    fun anOrdinalWithThousandsOfUnsaidGroupsReads() {
+        val token = "1" + ":00".repeat(3000) + "th"
+        assertTrue(checkNotNull(Numerals.of("eng")).reads(token, "first"))
+    }
+
+    @Test
     fun aLanguageNotListedHasNoNumerals() {
         assertNull(Numerals.of("xxx"))
     }

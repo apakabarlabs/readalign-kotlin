@@ -105,9 +105,10 @@ class Numerals private constructor(
         cardinal: Said,
         ordinalOnly: Boolean,
     ): Said? {
-        val ordinal = language.ordinal
-        val asOrdinal = ordinal != null && (ordinalOnly || "" in ordinal.marks)
-        val made = if (asOrdinal) ordinal?.let { OrdinalSpelling(it).ordinalOf(cardinal) } else null
+        val made =
+            language.ordinal
+                ?.takeIf { ordinalOnly || "" in it.marks }
+                ?.let { OrdinalSpelling(it).ordinalOf(cardinal) }
         return Said.either(listOfNotNull(cardinal.takeIf { !ordinalOnly }, made))
     }
 

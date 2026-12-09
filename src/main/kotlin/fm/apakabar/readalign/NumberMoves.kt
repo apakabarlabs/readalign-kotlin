@@ -58,7 +58,7 @@ internal class NumberMoves(
     }
 
     fun longestForExpected(row: Int): Int =
-        maxOf(expectedReadings[row]?.longest ?: 0, if (hasFigures(expected[row])) expected[row].length else 0)
+        maxOf(expectedReadings[row]?.longest ?: 0, if (hasFigures(expected[row])) clusters(expected[row]).size else 0)
 
     fun longestForHeard(column: Int): Int = heardReadings[column]?.longest ?: 0
 

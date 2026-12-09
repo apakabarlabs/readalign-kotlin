@@ -6,6 +6,7 @@
 - `Numerals.of(code)` says how a language says a number, from `numbers.yaml`, shared by
   every port; `eng`, `spa` and `srp` are there, and `Numerals.languageCodes` lists them.
   It answers null for a language that is not there.
+  Languages are named by their ISO 639-3 codes; `srp` is Serbian in Latin script.
 - `pair` takes `numerals`, and `align` takes it in `SpokenLanguage(weighting, numerals)`.
   With it, a token with figures matches the words that say it, on either side and however
   many words they take: `34` matches `thirty-four`, `1996` matches
@@ -28,12 +29,26 @@
 - `spoken` keeps a currency sign, `%` or `‰` touching figures: `$12,` is `$12`.
 - A token with figures matches words heard apart that, joined, are the token written
   together, with or without numerals: `COVID-19` matches `COVID 19`.
+- A heard word is asked against as many written words as it has characters, counted
+  as every word is compared and no longer as UTF-16 units, so all three ports give the
+  same alignment where a word has combining marks or letters outside the Basic
+  Multilingual Plane.
+- A word that mixes letters and figures matches only the same word, with or without
+  numerals: `COVID-19` no longer matches a heard `COVID`, nor `B2` a heard `B`.
+- `equivalent` is given words normalised the new way, with figures, signs and marks
+  between figures kept, and is not asked about a run joined for a token with figures: a
+  patch keyed `covid` for `COVID-19` no longer applies.
+- `spoken` keeps combining marks at the end of a word, as the Swift port already did:
+  `है` keeps its vowel sign, and a letter outside the Basic Multilingual Plane is no
+  longer cut in half.
 - `align` takes `language: SpokenLanguage` in place of `weighting`: both the weighting and
   the numerals belong to the language of the passage. A caller that passed
-  `weighting = w` passes `language = SpokenLanguage(w)`. Without numerals, a number heard
-  in figures and printed in words is unmatched, as before, and a number with a sign no
-  longer matches the same figures without it. The Swift and Python ports
-  change the same way in 0.25.0.
+  `weighting = w`, or `w` in fourth place, passes `language = SpokenLanguage(w)`. Without
+  numerals, a number heard in figures and printed in words is unmatched, as before, a
+  number with a sign no longer matches the same figures without it, and figures heard for
+  the same printed figures now match where they were passed over. The Swift and Python
+  ports match numbers the same way in 0.25.0 and take `numerals` as an argument of its
+  own.
 
 ## 0.24.0
 

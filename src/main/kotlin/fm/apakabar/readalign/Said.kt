@@ -17,13 +17,37 @@ internal sealed interface Said {
         val options: List<Said>,
     ) : Said
 
+    data class Ordinal(
+        val said: Said,
+        val stems: Map<Long, List<String>>,
+        val endings: List<String>,
+    ) : Said
+
     val canBeNothing: Boolean
         get() =
             when (this) {
                 is Word -> text.isEmpty()
-                Pause -> false
+                Pause, is Ordinal -> false
                 is All -> parts.all { it.canBeNothing }
                 is Either -> options.any { it.canBeNothing }
+            }
+
+    val ordinalLongest: Int?
+        get() =
+            when (this) {
+                is Word -> if (text.isEmpty()) null else words
+                Pause, is Ordinal -> null
+                is Either -> options.mapNotNull { it.ordinalLongest }.maxOrNull()
+                is All -> {
+                    var best: Int? = null
+                    var before = 0
+                    parts.zip(ending(parts)).forEach { (part, last) ->
+                        val made = if (last) part.ordinalLongest else null
+                        if (made != null) best = maxOf(best ?: 0, before + made)
+                        before += part.longest
+                    }
+                    best
+                }
             }
 
     val longest: Int
@@ -33,10 +57,21 @@ internal sealed interface Said {
                 Pause -> 0
                 is All -> parts.sumOf { it.longest }
                 is Either -> options.maxOfOrNull { it.longest } ?: 0
+                is Ordinal -> said.ordinalLongest ?: 0
             }
 
     companion object {
         val NOTHING: Said = All(emptyList())
+
+        fun ending(parts: List<Said>): List<Boolean> {
+            var after = true
+            val found = MutableList(parts.size) { false }
+            for (index in parts.indices.reversed()) {
+                found[index] = after
+                after = after && parts[index].canBeNothing
+            }
+            return found
+        }
 
         fun either(options: List<Said>): Said? =
             when (options.size) {
@@ -90,7 +125,33 @@ internal class Automaton(
                 for (option in said.options) steps[build(option, start)] += Step(null, joined)
                 joined
             }
+            is Said.Ordinal -> state().also { buildOrdinal(said.said, said, start, it) }
         }
+
+    private fun buildOrdinal(
+        said: Said,
+        ordinal: Said.Ordinal,
+        start: Int,
+        end: Int,
+    ) {
+        when (said) {
+            is Said.Word ->
+                if (said.text.isNotEmpty()) {
+                    for (stem in ordinal.stems[said.value] ?: listOf(said.text)) {
+                        for (made in ordinal.endings) steps[chain(stem + made, start)] += Step(null, end)
+                    }
+                }
+            Said.Pause, is Said.Ordinal -> Unit
+            is Said.Either -> said.options.forEach { buildOrdinal(it, ordinal, start, end) }
+            is Said.All -> {
+                var reached = start
+                said.parts.zip(Said.ending(said.parts)).forEachIndexed { index, (part, last) ->
+                    if (last) buildOrdinal(part, ordinal, reached, end)
+                    if (index < said.parts.lastIndex) reached = build(part, reached)
+                }
+            }
+        }
+    }
 
     private fun closure(states: Set<Int>): Set<Int> {
         val found = states.toMutableSet()

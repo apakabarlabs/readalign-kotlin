@@ -74,7 +74,8 @@ internal class Moves(
         row: Int,
         column: Int,
     ): IntRange {
-        val farthest = maxOf(Rules.shared.vouchedJoinSpan, heard[column].length, numbers.longestForHeard(column))
+        val characters = clusters(heard[column]).size
+        val farthest = maxOf(Rules.shared.vouchedJoinSpan, characters, numbers.longestForHeard(column))
         return PAIR..minOf(row, farthest)
     }
 

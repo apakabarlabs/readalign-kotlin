@@ -1,6 +1,7 @@
 package fm.apakabar.readalign
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import kotlin.math.abs
@@ -36,7 +37,7 @@ class MatchTests {
     @TestFactory
     fun placesWordsAsTheCorpusSays(): List<DynamicTest> =
         Corpus
-            .load("match_tests.yaml", MatchFile.serializer())
+            .load("match_tests.yaml", serializer<MatchFile>())
             .tests
             .flatMap { it.cases }
             .map { matchCase ->

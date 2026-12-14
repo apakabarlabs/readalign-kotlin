@@ -2,6 +2,7 @@ package fm.apakabar.readalign
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import kotlin.test.Test
@@ -76,7 +77,7 @@ data class PieceFile(
 
 /** Where a recording is cut into the pieces a recogniser is asked one at a time. */
 class PieceTests {
-    private val file = Corpus.load("piece_tests.yaml", PieceFile.serializer())
+    private val file = Corpus.load("piece_tests.yaml", serializer<PieceFile>())
 
     @TestFactory
     fun findsThePausesTheCorpusNames(): List<DynamicTest> =

@@ -3,6 +3,7 @@ package fm.apakabar.readalign
 import com.charleskorn.kaml.Yaml
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import kotlin.test.assertEquals
@@ -78,7 +79,7 @@ class WordTests {
             checkNotNull(this::class.java.getResourceAsStream("/word_tests.yaml")) {
                 "word_tests.yaml is missing: run `make sync-yaml` in readalign-swift"
             }.use { it.readBytes().decodeToString() }
-        Yaml.decodeFromString(Cases.serializer(), text)
+        Yaml.decodeFromString(serializer<Cases>(), text)
     }
 
     @TestFactory

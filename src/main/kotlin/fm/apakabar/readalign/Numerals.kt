@@ -4,6 +4,7 @@ import com.charleskorn.kaml.Yaml
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.serializer
 
 @Serializable
 internal data class NumberLanguage(
@@ -139,7 +140,7 @@ class Numerals private constructor(
                 checkNotNull(Numerals::class.java.getResourceAsStream("/fm/apakabar/readalign/numbers.yaml")) {
                     "numbers.yaml is missing from the library"
                 }.use { it.readBytes().decodeToString() }
-            Yaml.decodeFromString(MapSerializer(String.serializer(), NumberLanguage.serializer()), text)
+            Yaml.decodeFromString(MapSerializer(String.serializer(), serializer<NumberLanguage>()), text)
         }
 
         /** The languages `numbers.yaml` says numbers in. */

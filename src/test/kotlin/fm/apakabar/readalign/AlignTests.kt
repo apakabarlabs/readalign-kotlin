@@ -2,6 +2,7 @@ package fm.apakabar.readalign
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import kotlin.test.assertTrue
@@ -39,7 +40,7 @@ class AlignTests {
     @TestFactory
     fun alignsAsTheCorpusSays(): List<DynamicTest> =
         Corpus
-            .load("align_tests.yaml", AlignFile.serializer())
+            .load("align_tests.yaml", serializer<AlignFile>())
             .tests
             .flatMap { it.cases }
             .map { alignmentCase ->

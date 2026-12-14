@@ -3,6 +3,7 @@ package fm.apakabar.readalign
 import com.charleskorn.kaml.Yaml
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 
 /** The numbers the alignment is tuned to. What each is for is written beside it in `rules.yaml`. */
 @Serializable
@@ -61,7 +62,7 @@ data class Rules(
                 checkNotNull(Rules::class.java.getResourceAsStream("/fm/apakabar/readalign/rules.yaml")) {
                     "rules.yaml is missing from the library"
                 }.use { it.readBytes().decodeToString() }
-            Yaml.decodeFromString(serializer(), text)
+            Yaml.decodeFromString(serializer<Rules>(), text)
         }
     }
 }

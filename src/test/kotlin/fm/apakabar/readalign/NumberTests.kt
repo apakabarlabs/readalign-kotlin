@@ -1,6 +1,7 @@
 package fm.apakabar.readalign
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
@@ -32,7 +33,7 @@ class NumberTests {
     @TestFactory
     fun readsAsTheCorpusSays(): List<DynamicTest> =
         Corpus
-            .load("number_tests.yaml", NumberFile.serializer())
+            .load("number_tests.yaml", serializer<NumberFile>())
             .tests
             .flatMap { it.cases }
             .map { case ->

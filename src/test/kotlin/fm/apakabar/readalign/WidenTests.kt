@@ -1,6 +1,7 @@
 package fm.apakabar.readalign
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import kotlin.test.assertTrue
@@ -12,7 +13,7 @@ data class WidenFile(
 
 /** How far each word reaches into the quiet on both sides of it. */
 class WidenTests {
-    private val file = Corpus.load("widen_tests.yaml", WidenFile.serializer())
+    private val file = Corpus.load("widen_tests.yaml", serializer<WidenFile>())
 
     @TestFactory
     fun widensAsTheCorpusSays(): List<DynamicTest> =

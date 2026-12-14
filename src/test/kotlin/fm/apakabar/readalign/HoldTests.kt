@@ -2,6 +2,7 @@ package fm.apakabar.readalign
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import kotlin.math.abs
@@ -64,7 +65,7 @@ data class HoldFile(
 
 /** How far past its own mark a word is held, and how loud the recording speaks. */
 class HoldTests {
-    private val file = Corpus.load("hold_tests.yaml", HoldFile.serializer())
+    private val file = Corpus.load("hold_tests.yaml", serializer<HoldFile>())
 
     @TestFactory
     fun measuresHowLoudlyTheRecordingSpeaks(): List<DynamicTest> =

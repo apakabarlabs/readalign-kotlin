@@ -18,7 +18,7 @@ object Corpus {
             checkNotNull(Corpus::class.java.getResourceAsStream("/$path")) {
                 "$path is missing: run `make sync-yaml` in readalign-swift"
             }.use { it.readBytes().decodeToString() }
-        return Yaml.default.decodeFromString(serializer, text)
+        return Yaml.decodeFromString(serializer, text)
     }
 }
 

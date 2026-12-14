@@ -61,7 +61,7 @@ data class Rules(
                 checkNotNull(Rules::class.java.getResourceAsStream("/fm/apakabar/readalign/rules.yaml")) {
                     "rules.yaml is missing from the library"
                 }.use { it.readBytes().decodeToString() }
-            Yaml.default.decodeFromString(serializer(), text)
+            Yaml.decodeFromString(serializer(), text)
         }
     }
 }

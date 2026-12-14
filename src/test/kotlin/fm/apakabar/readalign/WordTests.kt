@@ -78,7 +78,7 @@ class WordTests {
             checkNotNull(this::class.java.getResourceAsStream("/word_tests.yaml")) {
                 "word_tests.yaml is missing: run `make sync-yaml` in readalign-swift"
             }.use { it.readBytes().decodeToString() }
-        Yaml.default.decodeFromString(Cases.serializer(), text)
+        Yaml.decodeFromString(Cases.serializer(), text)
     }
 
     @TestFactory

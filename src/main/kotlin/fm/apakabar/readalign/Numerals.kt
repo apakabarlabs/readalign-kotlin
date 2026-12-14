@@ -139,7 +139,7 @@ class Numerals private constructor(
                 checkNotNull(Numerals::class.java.getResourceAsStream("/fm/apakabar/readalign/numbers.yaml")) {
                     "numbers.yaml is missing from the library"
                 }.use { it.readBytes().decodeToString() }
-            Yaml.default.decodeFromString(MapSerializer(String.serializer(), NumberLanguage.serializer()), text)
+            Yaml.decodeFromString(MapSerializer(String.serializer(), NumberLanguage.serializer()), text)
         }
 
         /** The languages `numbers.yaml` says numbers in. */

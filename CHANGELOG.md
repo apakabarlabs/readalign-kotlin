@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.1
+
+### Changed
+- The library reads its bundled rules with kotaml 0.114.0, the YAML parser it depends on,
+  in place of 0.113.0, which 0.114.0 deprecates parts of. Gradle picks the newer of two
+  kotaml versions, so an app that asked for an older one now runs with 0.114.0. Your code
+  needs no change: raise the version and build.
+
 ## 0.25.0
 
 ### Added

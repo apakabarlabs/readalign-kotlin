@@ -8,7 +8,7 @@ internal class Moves(
     private val heard: List<String>,
     private val threshold: Double,
     private val equivalent: ((String, String, String?) -> Boolean)?,
-    private val printedParts: List<Int>,
+    private val printedParts: List<List<String>>,
     private val numbers: NumberMoves,
 ) {
     private val mismatchPenalty = Rules.shared.mismatchPenalty
@@ -36,6 +36,7 @@ internal class Moves(
         val number = numbers.joinedHeard(row, parts)
         return when {
             number != null -> number
+            numbers.saysPartByPart(printedParts[row], column - span + 1, span) -> 1.0
             !joinable(parts) || expected[row].isEmpty() -> mismatchPenalty
             equivalent?.invoke(expected[row], joined, before(row)) == true -> 1.0
             span > spansForExpectedAt(row) -> Double.NEGATIVE_INFINITY
@@ -43,7 +44,7 @@ internal class Moves(
         }
     }
 
-    fun spansForExpectedAt(row: Int): Int = max(Rules.shared.joinSpan, printedParts[row])
+    fun spansForExpectedAt(row: Int): Int = max(Rules.shared.joinSpan, printedParts[row].size)
 
     fun consideredSpansForExpectedAt(row: Int): IntRange {
         val farthest = maxOf(spansForExpectedAt(row), Rules.shared.vouchedJoinSpan, numbers.longestForExpected(row))

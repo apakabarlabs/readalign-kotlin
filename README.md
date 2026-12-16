@@ -189,7 +189,7 @@ repositories {
 }
 
 dependencies {
-    implementation("fm.apakabar:readalign-kotlin:0.25.0")
+    implementation("fm.apakabar:readalign-kotlin:0.26.0")
 }
 ```
 

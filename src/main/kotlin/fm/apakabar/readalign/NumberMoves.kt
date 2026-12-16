@@ -60,6 +60,28 @@ internal class NumberMoves(
     fun longestForExpected(row: Int): Int =
         maxOf(expectedReadings[row]?.longest ?: 0, if (hasFigures(expected[row])) clusters(expected[row]).size else 0)
 
+    fun saysPartByPart(
+        printed: List<String>,
+        first: Int,
+        span: Int,
+    ): Boolean =
+        printed.size == span &&
+            span > 1 &&
+            printed.indices.all { saysPart(printed[it], first + it) } &&
+            printed.indices.any { heardReadings[first + it] != null }
+
+    private fun saysPart(
+        part: String,
+        column: Int,
+    ): Boolean {
+        val readings = heardReadings[column]
+        return if (readings != null) {
+            !hasFigures(part) && readings.says(fold(part))
+        } else {
+            fold(heard[column]) == fold(part)
+        }
+    }
+
     fun longestForHeard(column: Int): Int = heardReadings[column]?.longest ?: 0
 
     private fun worth(

@@ -66,7 +66,7 @@ object TranscriptAligner {
                 heard = heard.map(::normalize),
                 threshold = threshold,
                 equivalent = equivalent,
-                printedParts = expected.map(::printedParts),
+                printedParts = expected.map(::compoundParts),
                 numbers =
                     NumberMoves(
                         expected.map(::normalize),

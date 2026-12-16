@@ -69,7 +69,9 @@ fun normalize(word: String): String {
         }.joinToString("") { found[it] }
 }
 
-internal fun printedParts(word: String): Int = max(word.split("-").count { it.isNotEmpty() }, 1)
+internal fun printedParts(word: String): Int = max(compoundParts(word).size, 1)
+
+internal fun compoundParts(word: String): List<String> = word.split("-").filter { it.isNotEmpty() }
 
 private val OPENS_A_WORD = setOf('▁', '|', ' ', '\t', '\n')
 

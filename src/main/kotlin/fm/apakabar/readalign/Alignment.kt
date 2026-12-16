@@ -13,7 +13,7 @@ internal class Alignment(
     private val heard: List<String>,
     private val threshold: Double,
     equivalent: ((String, String, String?) -> Boolean)?,
-    printedParts: List<Int>,
+    printedParts: List<List<String>>,
     numbers: NumberMoves,
 ) {
     private val gapPenalty = Rules.shared.gapPenalty

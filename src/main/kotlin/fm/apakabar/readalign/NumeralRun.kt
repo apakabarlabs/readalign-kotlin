@@ -81,7 +81,7 @@ internal fun runs(word: String): List<NumeralRun>? {
     var index = 0
 
     fun closeLetters() {
-        val said = plain(letters.toString())
+        val said = normalize(letters.toString())
         if (said.isNotEmpty()) found += NumeralRun.Letters(said)
         letters.setLength(0)
     }

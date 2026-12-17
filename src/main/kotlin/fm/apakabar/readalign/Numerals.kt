@@ -12,6 +12,9 @@ internal data class NumberLanguage(
     val scales: Map<Long, List<String>> = emptyMap(),
     val one: List<String> = emptyList(),
     val joins: Map<Long, List<String>> = emptyMap(),
+    val preserveLetters: List<String> = emptyList(),
+    val romanPlaces: List<List<String>> = emptyList(),
+    val letterNames: Map<String, List<String>> = emptyMap(),
     val pairs: Boolean = false,
     val marks: Map<String, List<String>>? = null,
     val elideZeroAfter: List<String> = emptyList(),
@@ -29,12 +32,14 @@ internal data class NumberOrdinal(
 
 internal class Readings(
     said: Said,
+    literal: Said,
+    private val language: NumberLanguage,
 ) {
     val longest: Int = said.longest
-    private val parted = Automaton(said, keepingPauses = true)
+    private val parted = Automaton(literal, keepingPauses = true)
     private val spoken = Automaton(said, keepingPauses = false)
 
-    fun says(words: String): Boolean = spoken.accepts(words)
+    fun says(words: String): Boolean = spoken.accepts(language.readingForm(words))
 
     fun shares(other: Readings): Boolean = parted.meets(other.parted)
 }
@@ -52,7 +57,7 @@ class Numerals private constructor(
     fun reads(
         token: String,
         words: String,
-    ): Boolean = readings(token)?.says(plain(words)) == true
+    ): Boolean = readings(token)?.says(normalize(words)) == true
 
     fun agree(
         written: String,
@@ -65,33 +70,38 @@ class Numerals private constructor(
         val other = readings(said)
         return when {
             one != null && other != null -> one.shares(other)
-            one != null -> !hasFigures(right) && one.says(plain(said))
-            other != null -> !hasFigures(left) && other.says(plain(written))
+            one != null -> !hasFigures(right) && one.says(right)
+            other != null -> !hasFigures(left) && other.says(left)
             else -> false
         }
     }
 
-    internal fun readings(token: String): Readings? = runs(token)?.let(::saidOf)?.let(::Readings)
+    internal fun decimal(token: String): String = language.decimal(token)
 
-    private fun saidOf(runs: List<NumeralRun>): Said? {
+    internal fun readings(token: String): Readings? = runs(decimal(token))?.let(::readingsForRuns)
+
+    private fun readingsForRuns(runs: List<NumeralRun>): Readings? {
         val parts = mutableListOf<Said>()
+        val literals = mutableListOf<Said>()
         var index = 0
         while (index < runs.size) {
             val ordinalOnly = isOrdinalMark(runs.getOrNull(index + 1))
+            val run = runs[index]
             val part =
-                when (val run = runs[index]) {
+                when (run) {
                     is NumeralRun.Figures -> number(run, ordinalOnly)
-                    is NumeralRun.Letters -> Said.Word(run.said, 1, 0)
+                    is NumeralRun.Letters -> Said.Word(language.readingForm(run.said), 1, 0)
                 } ?: return null
-            parts += part
-            index += if (runs[index] is NumeralRun.Figures && ordinalOnly) 2 else 1
+            literals += part
+            parts += if (run is NumeralRun.Letters) language.codeLetters(run.said, part) else part
+            index += if (run is NumeralRun.Figures && ordinalOnly) 2 else 1
         }
-        return Said.All(parts)
+        return Readings(Said.All(parts), Said.All(literals), language)
     }
 
     private fun isOrdinalMark(run: NumeralRun?): Boolean {
         val marks = language.ordinal?.marks.orEmpty()
-        return run is NumeralRun.Letters && marks.any { it.isNotEmpty() && plain(it) == run.said }
+        return run is NumeralRun.Letters && marks.any { it.isNotEmpty() && plain(it) == plain(run.said) }
     }
 
     private fun number(

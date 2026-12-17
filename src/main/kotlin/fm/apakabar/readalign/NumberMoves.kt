@@ -22,8 +22,8 @@ internal class NumberMoves(
             when {
                 written == said -> true
                 writtenReadings != null && saidReadings != null -> writtenReadings.shares(saidReadings)
-                writtenReadings != null -> !hasFigures(said) && writtenReadings.says(fold(said))
-                saidReadings != null -> !hasFigures(written) && saidReadings.says(fold(written))
+                writtenReadings != null -> !hasFigures(said) && writtenReadings.says(said)
+                saidReadings != null -> !hasFigures(written) && saidReadings.says(written)
                 else -> false
             }
         return if (same) 1.0 else mismatch
@@ -76,7 +76,7 @@ internal class NumberMoves(
     ): Boolean {
         val readings = heardReadings[column]
         return if (readings != null) {
-            !hasFigures(part) && readings.says(fold(part))
+            !hasFigures(part) && readings.says(part)
         } else {
             fold(heard[column]) == fold(part)
         }
@@ -88,7 +88,7 @@ internal class NumberMoves(
         parts: List<String>,
         readings: Readings?,
     ): Double {
-        val said = readings != null && joinable(parts) && readings.says(fold(parts.joinToString("")))
+        val said = readings != null && joinable(parts) && readings.says(parts.joinToString(""))
         return if (said) 1.0 else Double.NEGATIVE_INFINITY
     }
 }

@@ -60,19 +60,21 @@ object TranscriptAligner {
         numerals: Numerals? = null,
     ): List<WordMatch> {
         if (expected.isEmpty() || heard.isEmpty()) return emptyList()
+        val written = expected.map { numerals?.decimal(it) ?: it }
+        val said = heard.map { numerals?.decimal(it) ?: it }
         val alignment =
             Alignment(
-                expected = expected.map(::normalize),
-                heard = heard.map(::normalize),
+                expected = written.map(::normalize),
+                heard = said.map(::normalize),
                 threshold = threshold,
                 equivalent = equivalent,
                 printedParts = expected.map(::compoundParts),
                 numbers =
                     NumberMoves(
-                        expected.map(::normalize),
-                        heard.map(::normalize),
-                        expected.map { numerals?.readings(it) },
-                        heard.map { numerals?.readings(it) },
+                        written.map(::normalize),
+                        said.map(::normalize),
+                        written.map { numerals?.readings(it) },
+                        said.map { numerals?.readings(it) },
                     ),
             )
         return alignment.matches(alignment.scores())

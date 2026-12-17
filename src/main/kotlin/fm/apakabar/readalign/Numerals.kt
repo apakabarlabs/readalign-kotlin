@@ -14,6 +14,7 @@ internal data class NumberLanguage(
     val joins: Map<Long, List<String>> = emptyMap(),
     val pairs: Boolean = false,
     val marks: Map<String, List<String>>? = null,
+    val elideZeroAfter: List<String> = emptyList(),
     val groups: List<String>? = null,
     val ordinal: NumberOrdinal? = null,
     val signs: Map<String, List<String>>? = null,

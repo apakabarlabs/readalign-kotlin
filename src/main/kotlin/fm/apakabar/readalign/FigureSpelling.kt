@@ -54,7 +54,7 @@ internal class FigureSpelling(
                 val forms = language.marks?.get(mark).orEmpty()
                 val after = figures(group)
                 val said = forms.map { if (it.isEmpty()) Said.Pause else Said.Word(plain(it), count(it), 0) }
-                val unsaid = "" in forms && group.all { it == '0' }
+                val unsaid = mark in language.elideZeroAfter && group.all { it == '0' }
                 Said.either(
                     listOfNotNull(
                         after?.let { Said.All(listOf(Said.Either(said), it)) },

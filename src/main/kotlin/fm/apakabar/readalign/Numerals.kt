@@ -31,15 +31,41 @@ internal data class NumberOrdinal(
 )
 
 internal class Readings(
-    said: Said,
+    parts: List<Said>,
     literal: Said,
     private val language: NumberLanguage,
 ) {
-    val longest: Int = said.longest
+    val longest: Int = Said.All(parts).longest
     private val parted = Automaton(literal, keepingPauses = true)
-    private val spoken = Automaton(said, keepingPauses = false)
+    private val spoken = Automaton(literal, keepingPauses = false)
+    private val sections =
+        if (language.letterNames.isNotEmpty() && parts.size > 1) {
+            parts.map { Automaton(it, keepingPauses = false) }
+        } else {
+            emptyList()
+        }
 
-    fun says(words: String): Boolean = spoken.accepts(language.readingForm(words))
+    fun says(words: String): Boolean {
+        val tokens = words.split(Regex("\\s+")).map { language.readingForm(normalize(it)) }.filter { it.isNotEmpty() }
+        return spoken.accepts(tokens.joinToString("")) || acceptsSections(tokens)
+    }
+
+    private fun acceptsSections(tokens: List<String>): Boolean {
+        if (sections.isEmpty() || tokens.size < sections.size) return false
+        var starts = setOf(0)
+        for (section in sections) {
+            val ends = mutableSetOf<Int>()
+            for (start in starts) {
+                val text = StringBuilder()
+                for (index in start until tokens.size) {
+                    text.append(tokens[index])
+                    if (section.accepts(text.toString())) ends.add(index + 1)
+                }
+            }
+            starts = ends
+        }
+        return tokens.size in starts
+    }
 
     fun shares(other: Readings): Boolean = parted.meets(other.parted)
 }
@@ -57,7 +83,7 @@ class Numerals private constructor(
     fun reads(
         token: String,
         words: String,
-    ): Boolean = readings(token)?.says(normalize(words)) == true
+    ): Boolean = readings(token)?.says(words) == true
 
     fun agree(
         written: String,
@@ -70,15 +96,15 @@ class Numerals private constructor(
         val other = readings(said)
         return when {
             one != null && other != null -> one.shares(other)
-            one != null -> !hasFigures(right) && one.says(right)
-            other != null -> !hasFigures(left) && other.says(left)
+            one != null -> !hasFigures(right) && one.says(said)
+            other != null -> !hasFigures(left) && other.says(written)
             else -> false
         }
     }
 
-    internal fun decimal(token: String): String = language.decimal(token)
+    internal fun readingForm(text: String): String = language.readingForm(text)
 
-    internal fun readings(token: String): Readings? = runs(decimal(token))?.let(::readingsForRuns)
+    internal fun readings(token: String): Readings? = runs(language.decimal(token))?.let(::readingsForRuns)
 
     private fun readingsForRuns(runs: List<NumeralRun>): Readings? {
         val parts = mutableListOf<Said>()
@@ -96,7 +122,7 @@ class Numerals private constructor(
             parts += if (run is NumeralRun.Letters) language.codeLetters(run.said, part) else part
             index += if (run is NumeralRun.Figures && ordinalOnly) 2 else 1
         }
-        return Readings(Said.All(parts), Said.All(literals), language)
+        return Readings(parts, Said.All(literals), language)
     }
 
     private fun isOrdinalMark(run: NumeralRun?): Boolean {
@@ -158,7 +184,14 @@ class Numerals private constructor(
         val languageCodes: List<String> get() = languages.keys.sorted()
 
         /** How this language says a number, or null where `numbers.yaml` does not say. */
-        fun of(code: String): Numerals? = languages[code]?.let(::Numerals)
+        fun of(
+            code: String,
+            romanAndLetterCodes: Boolean = false,
+        ): Numerals? =
+            languages[code]?.let { language ->
+                val basic = language.copy(romanPlaces = emptyList(), letterNames = emptyMap())
+                Numerals(if (romanAndLetterCodes) language else basic)
+            }
     }
 }
 

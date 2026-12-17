@@ -3,6 +3,7 @@ package fm.apakabar.readalign
 internal fun joinable(words: List<String>): Boolean = words.all { it.isNotEmpty() && !hasFigures(it) }
 
 internal class NumberMoves(
+    private val numerals: Numerals?,
     private val expected: List<String>,
     private val heard: List<String>,
     private val expectedReadings: List<Readings?>,
@@ -15,9 +16,10 @@ internal class NumberMoves(
     ): Double? {
         val written = expected[row]
         val said = heard[column]
-        if (!hasFigures(written) && !hasFigures(said)) return null
         val writtenReadings = expectedReadings[row]
         val saidReadings = heardReadings[column]
+        val figures = hasFigures(written) || hasFigures(said)
+        if (writtenReadings == null && saidReadings == null && !figures) return null
         val same =
             when {
                 written == said -> true
@@ -35,8 +37,7 @@ internal class NumberMoves(
     ): Double? =
         when {
             writtenTogether(parts, expected[row]) -> 1.0
-            hasFigures(expected[row]) -> worth(parts, expectedReadings[row])
-            else -> null
+            else -> worth(parts, expectedReadings[row], expected[row])
         }
 
     fun joinedExpected(
@@ -45,16 +46,18 @@ internal class NumberMoves(
     ): Double? =
         when {
             writtenTogether(parts, heard[column]) -> 1.0
-            hasFigures(heard[column]) -> worth(parts, heardReadings[column])
-            else -> null
+            else -> worth(parts, heardReadings[column], heard[column])
         }
+
+    private fun codeForm(text: String): String = numerals?.readingForm(text) ?: fold(text)
 
     private fun writtenTogether(
         parts: List<String>,
         token: String,
     ): Boolean {
-        if (!hasFigures(token) && parts.none(::hasFigures)) return false
-        return token.isNotEmpty() && parts.all { it.isNotEmpty() } && fold(parts.joinToString("")) == fold(token)
+        val numeric = hasFigures(token) || parts.any(::hasFigures)
+        if (token.isEmpty() || parts.any { it.isEmpty() }) return false
+        return numeric && codeForm(parts.joinToString("")) == codeForm(token)
     }
 
     fun longestForExpected(row: Int): Int =
@@ -87,8 +90,13 @@ internal class NumberMoves(
     private fun worth(
         parts: List<String>,
         readings: Readings?,
-    ): Double {
-        val said = readings != null && joinable(parts) && readings.says(parts.joinToString(""))
-        return if (said) 1.0 else Double.NEGATIVE_INFINITY
+        token: String,
+    ): Double? {
+        val said = readings != null && joinable(parts) && readings.says(parts.joinToString(" "))
+        return when {
+            said -> 1.0
+            readings != null || hasFigures(token) -> Double.NEGATIVE_INFINITY
+            else -> null
+        }
     }
 }

@@ -6,10 +6,14 @@ import kotlin.math.min
 internal fun similarity(
     left: String,
     right: String,
-): Double {
-    val written = fold(left)
-    val said = fold(right)
-    return when {
+): Double = letterSimilarity(fold(left), fold(right))
+
+/** Compares normalized spellings without removing additional marks. */
+fun letterSimilarity(
+    written: String,
+    said: String,
+): Double =
+    when {
         written == said -> 1.0
         written.isEmpty() || said.isEmpty() -> 0.0
         else -> {
@@ -18,7 +22,6 @@ internal fun similarity(
             1 - editDistance(writtenLetters, saidLetters).toDouble() / max(writtenLetters.size, saidLetters.size)
         }
     }
-}
 
 internal fun editDistance(
     left: List<String>,

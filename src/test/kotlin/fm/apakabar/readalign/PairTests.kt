@@ -60,7 +60,7 @@ class PairTests {
                             heard = case.heard,
                             threshold = case.threshold,
                             equivalent = patch(case.equivalent),
-                            numerals = case.language?.let { checkNotNull(Numerals.of(it)) },
+                            numerals = case.language?.let { checkNotNull(Numerals.of(it, romanAndLetterCodes = true)) },
                         )
                     for (wanted in case.want.orEmpty()) {
                         assertTrue(

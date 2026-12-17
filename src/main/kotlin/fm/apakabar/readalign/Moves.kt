@@ -91,6 +91,9 @@ internal class Moves(
             !joinable(expected.subList(row - 1, row + 1)) || !joinable(heard.subList(column - 1, column + 1)) ->
                 mismatchPenalty
             equivalent?.invoke(written, said, wordBefore) == true -> 1.0
+            (0 until PAIR).any { offset ->
+                numbers.straight(row - offset, column - offset, mismatchPenalty) == mismatchPenalty
+            } -> mismatchPenalty
             else -> worth(similarity(written, said), joinThreshold)
         }
     }

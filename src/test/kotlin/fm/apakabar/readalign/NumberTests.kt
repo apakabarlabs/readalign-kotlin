@@ -11,6 +11,17 @@ import kotlin.test.assertTrue
 
 /** Whether a token with figures reads as the words printed for it, by the cases every port shares. */
 class NumberTests {
+    @Test
+    fun extendedReadingsAreOptional() {
+        val strict = checkNotNull(Numerals.of("spa"))
+        val extended = checkNotNull(Numerals.of("spa", romanAndLetterCodes = true))
+        assertTrue(!strict.agree("XIX", "diecinueve"))
+        assertTrue(!strict.agree("D2", "de dos"))
+        assertTrue(extended.agree("D2", "de dos"))
+        assertTrue(!extended.agree("D2", "dedos"))
+        assertTrue(extended.agree("XIX", "xix"))
+    }
+
     @Serializable
     data class NumberCase(
         val language: String,
@@ -38,7 +49,7 @@ class NumberTests {
             .flatMap { it.cases }
             .map { case ->
                 DynamicTest.dynamicTest("${case.language} ${case.figures} ${case.words}") {
-                    val numerals = checkNotNull(Numerals.of(case.language))
+                    val numerals = checkNotNull(Numerals.of(case.language, romanAndLetterCodes = true))
                     assertEquals(case.reads, numerals.reads(case.figures, case.words))
                 }
             }

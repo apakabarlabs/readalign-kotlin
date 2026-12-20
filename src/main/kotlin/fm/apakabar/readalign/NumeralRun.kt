@@ -112,3 +112,8 @@ internal fun runs(word: String): List<NumeralRun>? {
     closeLetters()
     return if (found.any { it is NumeralRun.Figures }) found else null
 }
+
+internal fun NumberLanguage.isOrdinalMark(run: NumeralRun?): Boolean {
+    val marks = ordinal?.marks.orEmpty()
+    return run is NumeralRun.Letters && marks.any { it.isNotEmpty() && plain(it) == plain(run.said) }
+}

@@ -12,6 +12,22 @@ import kotlin.test.assertTrue
 /** Whether a token with figures reads as the words printed for it, by the cases every port shares. */
 class NumberTests {
     @Serializable
+    data class Phrase(
+        val language: String,
+        val text: String,
+        val figures: String,
+    )
+
+    @TestFactory
+    fun writesFigures(): List<DynamicTest> =
+        Corpus.load("figures.yaml", serializer<List<Phrase>>()).map { sample ->
+            DynamicTest.dynamicTest("${sample.language} ${sample.text}") {
+                val numbers = checkNotNull(Numerals.of(sample.language))
+                assertEquals(sample.figures, numbers.figures(sample.text))
+            }
+        }
+
+    @Serializable
     data class Word(
         val language: String,
         val word: String,

@@ -95,11 +95,14 @@ class Numerals private constructor(
         if (parts == null || run == null) {
             return numberWords.getValue(code)[readingForm(normalize(word))].orEmpty().toSet()
         }
-        val numeric = parts.size == 1 || (parts.size == 2 && isOrdinalMark(parts[1]))
+        val numeric = parts.size == 1 || (parts.size == 2 && language.isOrdinalMark(parts[1]))
         val whole = run.marks.isEmpty() || spelling.grouped(run.groups, run.marks) != null
         val value = run.groups.joinToString("").toLongOrNull()
         return setOfNotNull(value?.takeIf { numeric && whole && readingsForRuns(parts) != null })
     }
+
+    /** The same phrase with each recognized number written in figures. */
+    fun figures(text: String): String = NumberPhrase(language, this).figures(text)
 
     fun reads(
         token: String,
@@ -132,7 +135,7 @@ class Numerals private constructor(
         val literals = mutableListOf<Said>()
         var index = 0
         while (index < runs.size) {
-            val ordinalOnly = isOrdinalMark(runs.getOrNull(index + 1))
+            val ordinalOnly = language.isOrdinalMark(runs.getOrNull(index + 1))
             val run = runs[index]
             val part =
                 when (run) {
@@ -144,11 +147,6 @@ class Numerals private constructor(
             index += if (run is NumeralRun.Figures && ordinalOnly) 2 else 1
         }
         return Readings(parts, Said.All(literals), language)
-    }
-
-    private fun isOrdinalMark(run: NumeralRun?): Boolean {
-        val marks = language.ordinal?.marks.orEmpty()
-        return run is NumeralRun.Letters && marks.any { it.isNotEmpty() && plain(it) == plain(run.said) }
     }
 
     private fun number(

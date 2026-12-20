@@ -161,6 +161,10 @@ check(spans[1].start == 1.0)
 
 ### Numbers
 
+Use `figures(text)` for a second spelling of the same phrase.
+It rewrites “one day in two thousand and eighteen” as “one day in 2018”.
+A standalone cardinal one stays unchanged because it can also be an article or pronoun.
+
 Use `values` to get the integer readings of a single token before comparing similar spellings.
 For words this covers 0 through 99 and the numbers and scales listed in the language table.
 For figures, `14%` gives 14 and a decimal fraction gives an empty set.
@@ -214,7 +218,7 @@ In the module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("fm.apakabar:readalign-kotlin:0.30.0")
+    implementation("fm.apakabar:readalign-kotlin:0.31.0")
 }
 ```
 

@@ -1,5 +1,7 @@
 package fm.apakabar.readalign
 
+private const val TEN = 10L
+
 internal class CardinalSpelling(
     private val language: NumberLanguage,
 ) {
@@ -14,10 +16,12 @@ internal class CardinalSpelling(
             language.scales.keys
                 .filter { it <= value }
                 .maxOrNull()
+        val tens = value / TEN * TEN
         val below =
-            language.numbers.keys
-                .filter { it < value }
-                .maxOrNull()
+            tens.takeIf { it > 0 && it in language.numbers }
+                ?: language.numbers.keys
+                    .filter { it < value }
+                    .maxOrNull()
         return when {
             listed != null -> words(listed, value)
             scale != null -> scaled(value, scale)

@@ -11,7 +11,7 @@ internal fun NumberLanguage.decimal(token: String): String {
         value = value * DECIMAL_BASE + digit
         rest = rest.drop(place[digit].length)
     }
-    return if (rest.isEmpty() && value > 0) value.toString() else token
+    return if (token.length >= romanMinLength && rest.isEmpty() && value > 0) value.toString() else token
 }
 
 internal fun NumberLanguage.codeLetters(

@@ -14,6 +14,7 @@ internal data class NumberLanguage(
     val joins: Map<Long, List<String>> = emptyMap(),
     val preserveLetters: List<String> = emptyList(),
     val romanPlaces: List<List<String>> = emptyList(),
+    val romanMinLength: Int = 1,
     val letterNames: Map<String, List<String>> = emptyMap(),
     val pairs: Boolean = false,
     val marks: Map<String, List<String>>? = null,
@@ -46,7 +47,7 @@ internal class Readings(
         }
 
     fun says(words: String): Boolean {
-        val tokens = words.split(Regex("\\s+")).map { language.readingForm(normalize(it)) }.filter { it.isNotEmpty() }
+        val tokens = words.split(Regex("(?U)\\s+")).map { language.readingForm(normalize(it)) }.filter { it.isNotEmpty() }
         return spoken.accepts(tokens.joinToString("")) || acceptsSections(tokens)
     }
 
@@ -184,6 +185,7 @@ class Numerals private constructor(
         val languageCodes: List<String> get() = languages.keys.sorted()
 
         /** How this language says a number, or null where `numbers.yaml` does not say. */
+        @JvmOverloads
         fun of(
             code: String,
             romanAndLetterCodes: Boolean = false,

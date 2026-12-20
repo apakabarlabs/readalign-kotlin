@@ -161,7 +161,9 @@ check(spans[1].start == 1.0)
 
 ### Numbers
 
-Use `isNumber` to check a single token before comparing similar spellings.
+Use `values` to get the integer readings of a single token before comparing similar spellings.
+For words this covers 0 through 99 and the numbers and scales listed in the language table.
+For figures, `14%` gives 14 and a decimal fraction gives an empty set.
 For English it recognizes `fourteen`, `twenty-third`, `14` and `14%`.
 A code such as `B2` is excluded even with letter readings enabled.
 Use `agree` to compare the actual readings of two tokens.
@@ -212,7 +214,7 @@ In the module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("fm.apakabar:readalign-kotlin:0.29.0")
+    implementation("fm.apakabar:readalign-kotlin:0.30.0")
 }
 ```
 

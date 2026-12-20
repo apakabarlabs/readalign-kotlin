@@ -86,17 +86,19 @@ class Numerals private constructor(
 
     internal fun cardinal(value: Long): Said? = spelling.cardinal(value)
 
-    /** Whether one token is a cardinal, ordinal or signed number in this language. */
-    fun isNumber(word: String): Boolean {
+    /** Integer readings of one token. Words cover 0 through 99 and listed numbers and scales.
+     * A percentage keeps its printed value.
+     */
+    fun values(word: String): Set<Long> {
         val parts = runs(language.decimal(word))
-        if (parts != null) {
-            val numeric =
-                parts.first() is NumeralRun.Figures &&
-                    (parts.size == 1 || (parts.size == 2 && isOrdinalMark(parts[1])))
-            return numeric && readingsForRuns(parts) != null
+        val run = parts?.firstOrNull() as? NumeralRun.Figures
+        if (parts == null || run == null) {
+            return numberWords.getValue(code)[readingForm(normalize(word))].orEmpty().toSet()
         }
-        val text = readingForm(normalize(word))
-        return text.isNotEmpty() && numberWords.getValue(code).accepts(text)
+        val numeric = parts.size == 1 || (parts.size == 2 && isOrdinalMark(parts[1]))
+        val whole = run.marks.isEmpty() || spelling.grouped(run.groups, run.marks) != null
+        val value = run.groups.joinToString("").toLongOrNull()
+        return setOfNotNull(value?.takeIf { numeric && whole && readingsForRuns(parts) != null })
     }
 
     fun reads(

@@ -164,6 +164,23 @@ internal class Automaton(
         return found
     }
 
+    fun visitSpellings(visit: (String) -> Unit) {
+        fun walk(
+            state: Int,
+            text: String,
+        ) {
+            if (state == end) {
+                visit(text)
+                return
+            }
+            for (step in steps[state]) {
+                val suffix = step.on?.let { String(Character.toChars(it)) }.orEmpty()
+                walk(step.to, text + suffix)
+            }
+        }
+        walk(0, "")
+    }
+
     fun accepts(text: String): Boolean {
         var states = closure(setOf(0))
         for (point in text.codePoints().toArray()) {

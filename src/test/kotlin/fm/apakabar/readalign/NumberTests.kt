@@ -15,7 +15,7 @@ class NumberTests {
     data class Word(
         val language: String,
         val word: String,
-        val number: Boolean,
+        val values: Set<Long>,
     )
 
     @TestFactory
@@ -23,7 +23,7 @@ class NumberTests {
         Corpus.load("number-words.yaml", serializer<List<Word>>()).map { sample ->
             DynamicTest.dynamicTest("${sample.language} ${sample.word}") {
                 val numbers = checkNotNull(Numerals.of(sample.language))
-                assertEquals(sample.number, numbers.isNumber(sample.word))
+                assertEquals(sample.values, numbers.values(sample.word))
             }
         }
 
@@ -31,8 +31,8 @@ class NumberTests {
     fun extendedReadingsAreOptional() {
         val strict = checkNotNull(Numerals.of("spa"))
         val extended = checkNotNull(Numerals.of("spa", romanAndLetterCodes = true))
-        assertTrue(extended.isNumber("XIX"))
-        assertTrue(!extended.isNumber("B2"))
+        assertEquals(setOf(19L), extended.values("XIX"))
+        assertTrue(extended.values("B2").isEmpty())
         assertTrue(!strict.agree("XIX", "diecinueve"))
         assertTrue(!strict.agree("D2", "de dos"))
         assertTrue(extended.agree("D2", "de dos"))

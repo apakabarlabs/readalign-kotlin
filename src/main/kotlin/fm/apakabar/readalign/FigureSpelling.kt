@@ -22,7 +22,7 @@ internal class FigureSpelling(
             Said.either(listOfNotNull(grouped(run.groups, run.marks), marked(run), groupedThenMarked(run)))
         }
 
-    private fun grouped(
+    fun grouped(
         groups: List<String>,
         marks: List<String>,
     ): Said? {

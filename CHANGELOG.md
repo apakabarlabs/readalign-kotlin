@@ -11,6 +11,11 @@
   year readings, including 2018 and 2021.
 - Roman numerals require uppercase. Polish Roman numerals must have at least two letters.
 
+### Changed
+- Every version is now published to GitHub Packages, and Maven Central gets the latest one
+  once a month. To use 0.28.0 before it is on Maven Central, add the GitHub Packages
+  repository as the README shows.
+
 ### Fixed
 - Compound cardinals use the exact decade as their base when available. For
   example, Polish `22` reads as `dwadzieścia dwa`.

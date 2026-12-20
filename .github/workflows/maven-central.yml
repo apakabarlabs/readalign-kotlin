@@ -1,0 +1,112 @@
+name: Maven Central
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version without the v prefix
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  VERSION: ${{ inputs.version }}
+  TAG: v${{ inputs.version }}
+  ARTIFACT: ${{ github.event.repository.name }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.central.outputs.published }}
+    steps:
+      - name: Require a released version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "this workflow must be dispatched from main" >&2
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version must look like 0.17.1" >&2
+            exit 1
+          fi
+          if ! DRAFT="$(gh release view "$TAG" --json isDraft --jq .isDraft)" || [[ "$DRAFT" != "false" ]]; then
+            echo "$TAG has no published GitHub release: run the Release workflow first" >&2
+            exit 1
+          fi
+      - name: Look for the version on Maven Central
+        id: central
+        run: |
+          POM_URL="https://repo1.maven.org/maven2/fm/apakabar/$ARTIFACT/$VERSION/$ARTIFACT-$VERSION.pom"
+          STATUS="$(curl --silent --head --output /dev/null --write-out '%{http_code}' "$POM_URL")"
+          case "$STATUS" in
+            200) echo "$VERSION is already on Maven Central"; echo "published=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "repo1 answered $STATUS for $POM_URL, cannot tell whether $VERSION is published" >&2
+              exit 1
+              ;;
+          esac
+
+  publish:
+    needs: check
+    if: needs.check.outputs.published == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: refs/tags/v${{ inputs.version }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: "17"
+          distribution: temurin
+      - name: Restore the Gradle cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-jdk17-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ github.sha }}
+          restore-keys: |
+            gradle-${{ runner.os }}-jdk17-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}-
+            gradle-${{ runner.os }}-jdk17-
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          github-token: ""
+          cache-disabled: true
+      - name: Build the signed publication
+        env:
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          make publish-check
+          SIGNATURE="build/repository/fm/apakabar/$ARTIFACT/$VERSION/$ARTIFACT-$VERSION.pom.asc"
+          if [[ ! -s "$SIGNATURE" ]]; then
+            echo "the build of $TAG has no $SIGNATURE: the key is missing or the tag builds another version" >&2
+            exit 1
+          fi
+      - name: Publish to Maven Central
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if ! make publish-central; then
+            echo "if Central reports $VERSION as a duplicate, the earlier upload has not reached repo1 yet: re-run in half an hour" >&2
+            exit 1
+          fi

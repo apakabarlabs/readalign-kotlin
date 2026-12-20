@@ -7,6 +7,7 @@ plugins {
     kotlin("jvm")
     kotlin("plugin.serialization")
     `java-library`
+    signing
     id("com.vanniktech.maven.publish") version "0.37.0"
     id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     id("dev.detekt") version "2.0.0-alpha.8"
@@ -61,9 +62,7 @@ mavenPublishing {
         ),
     )
     publishToMavenCentral(automaticRelease = true, validateDeployment = DeploymentValidation.PUBLISHED)
-    if (!providers.gradleProperty("unsignedLocalPublish").isPresent) {
-        signAllPublications()
-    }
+    signAllPublications()
     coordinates("fm.apakabar", "readalign-kotlin", version.toString())
     pom {
         name.set("ReadAlign for Kotlin")
@@ -86,6 +85,29 @@ mavenPublishing {
             url.set("https://github.com/apakabarlabs/readalign-kotlin")
             connection.set("scm:git:https://github.com/apakabarlabs/readalign-kotlin.git")
             developerConnection.set("scm:git:ssh://git@github.com/apakabarlabs/readalign-kotlin.git")
+        }
+    }
+}
+
+fun uploadsToMavenCentral() = gradle.taskGraph.allTasks.any { it.name.endsWith("ToMavenCentralRepository") }
+
+signing {
+    setRequired({ uploadsToMavenCentral() })
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "Build"
+            url = uri(layout.buildDirectory.dir("repository"))
+        }
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/apakabarlabs/readalign-kotlin")
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+            }
         }
     }
 }

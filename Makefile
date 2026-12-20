@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := build
 SHELL := /bin/bash
 
-.PHONY: build test test-build docs comments lint lint-fix format install install-tools publish publish-local publish-check
+.PHONY: build test test-build docs comments lint lint-fix format install install-tools publish publish-central publish-local publish-check
 
 install-tools:
 	python3 -m pip install --quiet --upgrade git+https://github.com/botforge-pro/commentcensor.git
@@ -38,10 +38,14 @@ build: lint test-build test docs
 
 publish:
 	@test -n "$(CI)" || { echo "publish runs in the release workflow, not locally" >&2; exit 1; }
+	./gradlew publishAllPublicationsToGitHubPackagesRepository
+
+publish-central:
+	@test -n "$(CI)" || { echo "publish-central runs in the Maven Central workflow, not locally" >&2; exit 1; }
 	./gradlew publishAndReleaseToMavenCentral
 
 publish-local:
-	./gradlew publishToMavenLocal -PunsignedLocalPublish
+	./gradlew publishToMavenLocal
 
 publish-check:
-	./gradlew publishToMavenLocal
+	./gradlew publishAllPublicationsToBuildRepository

@@ -181,17 +181,46 @@ check(matches.last().expected == 2 until 7)
 
 ## Install
 
-The library is published to Maven Central:
+Every version is published to GitHub Packages. Maven Central gets the latest version once
+a month, so a new version may not be there yet.
+
+In `settings.gradle.kts`:
 
 ```kotlin
-repositories {
-    mavenCentral()
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+        maven("https://maven.pkg.github.com/apakabarlabs/readalign-kotlin") {
+            credentials {
+                username = providers.gradleProperty("gpr.user")
+                    .orElse(providers.environmentVariable("GITHUB_ACTOR")).orNull
+                password = providers.gradleProperty("gpr.key")
+                    .orElse(providers.environmentVariable("GITHUB_TOKEN")).orNull
+            }
+            content { includeModule("fm.apakabar", "readalign-kotlin") }
+        }
+    }
 }
+```
 
+In the module's `build.gradle.kts`:
+
+```kotlin
 dependencies {
     implementation("fm.apakabar:readalign-kotlin:0.28.0")
 }
 ```
+
+GitHub Packages asks for a token even for a public package:
+
+- On your machine, create a
+  [personal access token (classic)](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+  with the `read:packages` scope, and set `gpr.user` to your GitHub login and `gpr.key` to
+  the token in `~/.gradle/gradle.properties`.
+- In GitHub Actions, give the job `packages: read` and pass `${{ github.token }}` to the
+  Gradle step as `GITHUB_TOKEN`.
+
+A version that is on Maven Central needs only `mavenCentral()` and no token.
 
 The API is not settled before 1.0 and may change between minor versions.
 
@@ -209,7 +238,9 @@ make build
 make -C ../readalign-swift sync-yaml   # after the rules or cases change there
 ```
 
-Releases are published by the [Release workflow](https://github.com/apakabarlabs/readalign-kotlin/actions/workflows/release.yml).
+Every version is published to GitHub Packages by the [Release workflow](https://github.com/apakabarlabs/readalign-kotlin/actions/workflows/release.yml).
+Once a month the [Maven Central workflow](https://github.com/apakabarlabs/readalign-kotlin/actions/workflows/maven-central.yml)
+publishes a released version there, built from its tag.
 
 ## Lines of Code
 

@@ -47,7 +47,11 @@ internal class Readings(
         }
 
     fun says(words: String): Boolean {
-        val tokens = words.split(Regex("(?U)\\s+")).map { language.readingForm(normalize(it)) }.filter { it.isNotEmpty() }
+        val tokens =
+            words
+                .split(Regex("(?U)\\s+"))
+                .map { language.readingForm(normalize(it)) }
+                .filter { it.isNotEmpty() }
         return spoken.accepts(tokens.joinToString("")) || acceptsSections(tokens)
     }
 

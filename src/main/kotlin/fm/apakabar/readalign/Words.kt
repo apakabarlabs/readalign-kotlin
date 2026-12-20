@@ -42,7 +42,7 @@ private fun joinsOn(
 private const val ZERO_WIDTH_NON_JOINER = 0x200C
 private const val ZERO_WIDTH_JOINER = 0x200D
 
-private fun isLetter(cluster: String): Boolean {
+internal fun isLetter(cluster: String): Boolean {
     val first = cluster.codePointAt(0)
     return Character.isLetter(first) || Character.getType(first) == Character.LETTER_NUMBER.toInt()
 }

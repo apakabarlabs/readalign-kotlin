@@ -10,13 +10,13 @@ internal class NumberPhrase(
             .toSet()
 
     fun figures(text: String): String {
-        val tokens = TOKEN.findAll(text).toList()
+        val tokens = tokens(text)
         val output = StringBuilder()
         var cursor = 0
         var index = 0
         while (index < tokens.size) {
-            val token = tokens[index].value
-            val head = if (token.all(Char::isDigit)) Match(index, token) else number(text, tokens, index)
+            val token = tokens[index]
+            val head = if (NUMBERS.matches(token.value)) Match(index, token.value) else number(text, tokens, index)
             val found = head?.let { withUnits(it, text, tokens) }?.takeUnless { it.figures == "1" && it.last == index }
             if (found != null) {
                 output.append(text, cursor, tokens[index].range.first).append(found.figures)
@@ -29,6 +29,35 @@ internal class NumberPhrase(
         return output.append(text, cursor, text.length).toString()
     }
 
+    private data class Token(
+        val value: String,
+        val range: IntRange,
+    )
+
+    private fun tokens(text: String): List<Token> {
+        val words = mutableListOf<Token>()
+        var start: Int? = null
+        var end = 0
+        var offset = 0
+
+        fun finish() {
+            start?.let { words.add(Token(text.substring(it, end), it until end)) }
+            start = null
+        }
+        for (cluster in clusters(text)) {
+            val numeric = NUMBERS.containsMatchIn(cluster)
+            if (isLetter(cluster) || numeric) {
+                start = start ?: offset
+                end = offset + cluster.length
+            } else if (cluster !in "-'’") {
+                finish()
+            }
+            offset += cluster.length
+        }
+        finish()
+        return words
+    }
+
     private data class Match(
         val last: Int,
         val figures: String,
@@ -37,7 +66,7 @@ internal class NumberPhrase(
     private fun withUnits(
         initial: Match,
         text: String,
-        tokens: List<MatchResult>,
+        tokens: List<Token>,
     ): Match {
         var found = initial
         val i = found.last
@@ -67,7 +96,7 @@ internal class NumberPhrase(
 
     private fun number(
         text: String,
-        tokens: List<MatchResult>,
+        tokens: List<Token>,
         start: Int,
     ): Match? {
         var best: Match? = null
@@ -75,7 +104,7 @@ internal class NumberPhrase(
         for (index in start until tokens.size) {
             val token = tokens[index]
             val gap = if (index == start) "" else text.substring(tokens[index - 1].range.last + 1, token.range.first)
-            if (!SPACE.matches(gap) || token.value.any(Char::isDigit)) return best
+            if (!SPACE.matches(gap) || NUMBERS.containsMatchIn(token.value)) return best
             val spelled = text.substring(tokens[start].range.first, token.range.last + 1)
             val article = index == start && token.value.lowercase() in language.one
             if (!article) {
@@ -164,7 +193,7 @@ internal class NumberPhrase(
         val ENDINGS = mapOf(1L to "st", 2L to "nd", 3L to "rd")
         val TEENS = 11L..13L
         const val TEN = 10L
-        val TOKEN = Regex("""[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}'’-]*[\p{L}\p{M}\p{N}])?""")
+        val NUMBERS = Regex("""\p{N}+""")
         val SPACE = Regex("""[\p{Zs}\t]*""")
         const val HUNDRED = 100L
         const val THOUSAND = 1000L

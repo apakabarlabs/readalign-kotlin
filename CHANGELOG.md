@@ -3,12 +3,14 @@
 ## 0.28.0
 
 ### Added
-- `letterSimilarity` compares normalized spellings without folding additional marks.
-- The optional `romanAndLetterCodes` setting enables Roman numerals in Spanish and Polish and
-  spoken letter names in Spanish codes.
-  Both directions work for `XIX` and `diecinueve`, and for `B2` and `be dos`.
-- Polish numeral matching covers cardinals, percentages and selected ordinal
-  year readings, including 2018 and 2021.
+- `letterSimilarity(written, said)` says how alike two words are, from 0 to 1, by the
+  letters that differ. Pass both through `normalize` first. Accents count: `ñ` and `n` are
+  different letters.
+- `Numerals.of("spa", romanAndLetterCodes = true)` also matches Roman numerals, in Spanish
+  and Polish, and codes made of letters and digits, in Spanish: `XIX` with `diecinueve`,
+  `B2` with `be dos`. It is off by default.
+- `Numerals.of("pol")` matches Polish numbers and percentages with the words they are read
+  as, including years read as ordinals.
 - Roman numerals require uppercase. Polish Roman numerals must have at least two letters.
 
 ### Changed
@@ -17,9 +19,9 @@
   repository as the README shows.
 
 ### Fixed
-- Compound cardinals use the exact decade as their base when available. For
-  example, Polish `22` reads as `dwadzieścia dwa`.
-- Spanish code matching keeps `ñ` distinct from `n` and `ü` distinct from `u`.
+- A Polish number made of tens and units matches its usual reading: `22` is
+  `dwadzieścia dwa`.
+- Matching Spanish codes keeps `ñ` distinct from `n` and `ü` distinct from `u`.
 
 ## 0.27.0
 

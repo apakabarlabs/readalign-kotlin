@@ -78,12 +78,26 @@ internal class Readings(
 /** How one language says a number, read from `numbers.yaml`. */
 class Numerals private constructor(
     private val language: NumberLanguage,
+    private val code: String,
 ) {
     private val spelling = FigureSpelling(language)
 
     internal val limit: Long get() = spelling.limit
 
     internal fun cardinal(value: Long): Said? = spelling.cardinal(value)
+
+    /** Whether one token is a cardinal, ordinal or signed number in this language. */
+    fun isNumber(word: String): Boolean {
+        val parts = runs(language.decimal(word))
+        if (parts != null) {
+            val numeric =
+                parts.first() is NumeralRun.Figures &&
+                    (parts.size == 1 || (parts.size == 2 && isOrdinalMark(parts[1])))
+            return numeric && readingsForRuns(parts) != null
+        }
+        val text = readingForm(normalize(word))
+        return text.isNotEmpty() && numberWords.getValue(code).accepts(text)
+    }
 
     fun reads(
         token: String,
@@ -177,6 +191,10 @@ class Numerals private constructor(
         /** Whether this is a mark that stays in a token between two figures, as in `4.30`. */
         fun isPunctuation(character: String): Boolean = fm.apakabar.readalign.isPunctuation(character)
 
+        private val numberWords by lazy {
+            languages.mapValues { (_, language) -> language.numberWords() }
+        }
+
         private val languages: Map<String, NumberLanguage> by lazy {
             val text =
                 checkNotNull(Numerals::class.java.getResourceAsStream("/fm/apakabar/readalign/numbers.yaml")) {
@@ -196,7 +214,7 @@ class Numerals private constructor(
         ): Numerals? =
             languages[code]?.let { language ->
                 val basic = language.copy(romanPlaces = emptyList(), letterNames = emptyMap())
-                Numerals(if (romanAndLetterCodes) language else basic)
+                Numerals(if (romanAndLetterCodes) language else basic, code)
             }
     }
 }

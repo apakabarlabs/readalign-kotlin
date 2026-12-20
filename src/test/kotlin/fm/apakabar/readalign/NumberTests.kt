@@ -11,10 +11,28 @@ import kotlin.test.assertTrue
 
 /** Whether a token with figures reads as the words printed for it, by the cases every port shares. */
 class NumberTests {
+    @Serializable
+    data class Word(
+        val language: String,
+        val word: String,
+        val number: Boolean,
+    )
+
+    @TestFactory
+    fun recognizesNumbers(): List<DynamicTest> =
+        Corpus.load("number-words.yaml", serializer<List<Word>>()).map { sample ->
+            DynamicTest.dynamicTest("${sample.language} ${sample.word}") {
+                val numbers = checkNotNull(Numerals.of(sample.language))
+                assertEquals(sample.number, numbers.isNumber(sample.word))
+            }
+        }
+
     @Test
     fun extendedReadingsAreOptional() {
         val strict = checkNotNull(Numerals.of("spa"))
         val extended = checkNotNull(Numerals.of("spa", romanAndLetterCodes = true))
+        assertTrue(extended.isNumber("XIX"))
+        assertTrue(!extended.isNumber("B2"))
         assertTrue(!strict.agree("XIX", "diecinueve"))
         assertTrue(!strict.agree("D2", "de dos"))
         assertTrue(extended.agree("D2", "de dos"))

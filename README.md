@@ -161,6 +161,11 @@ check(spans[1].start == 1.0)
 
 ### Numbers
 
+Use `isNumber` to check a single token before comparing similar spellings.
+For English it recognizes `fourteen`, `twenty-third`, `14` and `14%`.
+A code such as `B2` is excluded even with letter readings enabled.
+Use `agree` to compare the actual readings of two tokens.
+
 A recogniser writes most numbers it hears in figures, and a text prints them in words. Given the language, a token with figures matches the words that say it, however many there are:
 
 ```kotlin
@@ -207,7 +212,7 @@ In the module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("fm.apakabar:readalign-kotlin:0.28.0")
+    implementation("fm.apakabar:readalign-kotlin:0.29.0")
 }
 ```
 

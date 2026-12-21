@@ -56,6 +56,15 @@ class NumberTests {
         assertTrue(extended.agree("XIX", "xix"))
     }
 
+    @Test
+    fun unicodeWhitespaceSeparatesPartsOfAnExtendedReading() {
+        val numbers = checkNotNull(Numerals.of("spa", romanAndLetterCodes = true))
+        for (separator in listOf(" ", "\t", "\u0085", "\u00a0", "\u202f")) {
+            assertTrue(numbers.reads("D2", "de${separator}dos"))
+        }
+        assertTrue(!numbers.reads("D2", "dedos"))
+    }
+
     @Serializable
     data class NumberCase(
         val language: String,

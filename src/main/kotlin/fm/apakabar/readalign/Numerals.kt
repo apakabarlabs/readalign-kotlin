@@ -6,6 +6,8 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.serializer
 
+private val numberWhitespace = Regex("""[\p{Z}\u0009-\u000D\u0085]+""")
+
 @Serializable
 internal data class NumberLanguage(
     val numbers: Map<Long, List<String>>,
@@ -49,7 +51,7 @@ internal class Readings(
     fun says(words: String): Boolean {
         val tokens =
             words
-                .split(Regex("(?U)\\s+"))
+                .split(numberWhitespace)
                 .map { language.readingForm(normalize(it)) }
                 .filter { it.isNotEmpty() }
         return spoken.accepts(tokens.joinToString("")) || acceptsSections(tokens)

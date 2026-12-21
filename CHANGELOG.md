@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.1
+
+### Fixed
+- Number readings recognize Unicode whitespace on Android without using a regex flag unsupported by ICU.
+
 ## 0.32.0
 
 ### Fixed

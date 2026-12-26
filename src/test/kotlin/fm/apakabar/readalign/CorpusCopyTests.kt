@@ -62,9 +62,11 @@ class CorpusCopyTests {
             listOf(
                 "Sources/ReadAlign/Resources/rules.yaml" to "/fm/apakabar/readalign/rules.yaml",
                 "Sources/ReadAlign/Resources/numbers.yaml" to "/fm/apakabar/readalign/numbers.yaml",
+                "Sources/ReadAlign/Resources/framings.yaml" to "/fm/apakabar/readalign/framings.yaml",
                 "Tests/ReadAlignTests/Resources/align_tests.yaml" to "/align_tests.yaml",
                 "Tests/ReadAlignTests/Resources/figures.yaml" to "/figures.yaml",
                 "Tests/ReadAlignTests/Resources/fill_tests.yaml" to "/fill_tests.yaml",
+                "Tests/ReadAlignTests/Resources/framing_tests.yaml" to "/framing_tests.yaml",
                 "Tests/ReadAlignTests/Resources/hold_tests.yaml" to "/hold_tests.yaml",
                 "Tests/ReadAlignTests/Resources/match_tests.yaml" to "/match_tests.yaml",
                 "Tests/ReadAlignTests/Resources/number-words.yaml" to "/number-words.yaml",

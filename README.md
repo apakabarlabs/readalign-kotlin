@@ -133,6 +133,20 @@ val spans = SilenceHold.widened(
 check(spans[0].start < 0.20)
 ```
 
+### Hearing one recording in several framings
+
+What a recogniser answers for one and the same speech turns on the silence around it, and a speaker starts and stops a recording wherever they please. `Framing.all` lists every lead silence of the shared `framings.yaml` with every tail silence of it, leads first, and `framed` puts one of them around the samples, each side counted to the nearest whole sample. `silence` gives those two counts to a caller that keeps its samples in a buffer of its own. Hearing a recording in all of them, and reading what it was heard as over all of them, answers for the speech rather than for one framing of it.
+
+```kotlin
+import fm.apakabar.readalign.Framing
+
+val framings = Framing.all
+val framed = framings[1].framed(floatArrayOf(0.5f, -0.5f), sampleRate = 10.0)
+
+check(framings.size == 16)
+check(framed.toList() == listOf(0.5f, -0.5f, 0f, 0f))
+```
+
 ### Other languages
 
 Time is shared out among unmatched words by a `SpeechWeighting`. `EnglishSyllableWeighting` counts vowel groups less a silent final `e`; `EvenWeighting` gives every word the same share, which is what a language it cannot count should use until someone writes one for it. Anything implementing the interface will do.

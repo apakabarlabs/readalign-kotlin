@@ -133,4 +133,13 @@ class ReadmeTests {
 
         assertEquals(1.0, spans[1].start)
     }
+
+    @Test
+    fun `framed puts one of the shared silences around the samples`() {
+        val framings = Framing.all
+        val framed = framings[1].framed(floatArrayOf(0.5f, -0.5f), sampleRate = 10.0)
+
+        assertEquals(16, framings.size)
+        assertEquals(listOf(0.5f, -0.5f, 0f, 0f), framed.toList())
+    }
 }

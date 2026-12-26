@@ -85,6 +85,8 @@ internal class NumberMoves(
         }
     }
 
+    fun heardInFiguresOnly(column: Int): Boolean = heardReadings[column] == null && hasFigures(heard[column])
+
     fun longestForHeard(column: Int): Int = heardReadings[column]?.longest ?: 0
 
     private fun worth(

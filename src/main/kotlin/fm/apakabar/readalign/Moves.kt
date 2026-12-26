@@ -37,6 +37,7 @@ internal class Moves(
         return when {
             number != null -> number
             numbers.saysPartByPart(printedParts[row], column - span + 1, span) -> 1.0
+            parts.any(::hasFigures) -> if (vouches(listOf(expected[row]), parts, before(row))) 1.0 else mismatchPenalty
             !joinable(parts) || expected[row].isEmpty() -> mismatchPenalty
             equivalent?.invoke(expected[row], joined, before(row)) == true -> 1.0
             span > spansForExpectedAt(row) -> Double.NEGATIVE_INFINITY
@@ -60,7 +61,7 @@ internal class Moves(
         val joined = parts.joinToString("")
         val wordBefore = if (row >= span) expected[row - span] else null
         val spelledOut = { joinable(parts) && heard[column].isNotEmpty() && fold(joined) == fold(heard[column]) }
-        val number = numbers.joinedExpected(parts, column)
+        val number = vouchedFigures(numbers.joinedExpected(parts, column), parts, column, wordBefore)
         return when {
             number != null -> number
             span > Rules.shared.vouchedJoinSpan -> if (spelledOut()) 1.0 else Double.NEGATIVE_INFINITY
@@ -97,6 +98,26 @@ internal class Moves(
             else -> worth(similarity(written, said), joinThreshold)
         }
     }
+
+    private fun vouchedFigures(
+        number: Double?,
+        parts: List<String>,
+        column: Int,
+        wordBefore: String?,
+    ): Double? {
+        if (number != Double.NEGATIVE_INFINITY || !numbers.heardInFiguresOnly(column)) return number
+        val vouched = parts.size <= Rules.shared.vouchedJoinSpan && vouches(parts, listOf(heard[column]), wordBefore)
+        return if (vouched) 1.0 else Double.NEGATIVE_INFINITY
+    }
+
+    private fun vouches(
+        written: List<String>,
+        said: List<String>,
+        wordBefore: String?,
+    ): Boolean =
+        written.all { it.isNotEmpty() } &&
+            said.all { it.isNotEmpty() } &&
+            equivalent?.invoke(written.joinToString(""), said.joinToString(""), wordBefore) == true
 
     private fun worth(
         similarity: Double,

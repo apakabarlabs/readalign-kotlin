@@ -218,7 +218,7 @@ In the module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("fm.apakabar:readalign-kotlin:0.32.0")
+    implementation("fm.apakabar:readalign-kotlin:0.33.0")
 }
 ```
 
